@@ -1,30 +1,34 @@
 [package]
-name = "tree-sitter-perl"
-description = "perl grammar for the tree-sitter parsing library"
+name = "dekobon-tree-sitter-perl"
+description = "Perl grammar for Tree-sitter"
 version = "1.1.2"
 keywords = ["incremental", "parsing", "perl"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/ganezdragon/tree-sitter-perl"
+repository = "https://github.com/dekobon/tree-sitter-perl"
 edition = "2018"
 license = "MIT"
 authors = ["ganezdragon <ganesh.raja.93@gmail.com>"]
 
 build = "bindings/rust/build.rs"
 include = [
-  "bindings/rust/*",
-  "grammar.js",
-  "queries/*",
-  "src/*",
+  "/LICENSE",
+  "/bindings/rust/*.rs",
+  "/grammar.js",
+  "/queries/*.scm",
+  "/src/*.c",
+  "/src/*.json",
+  "/src/tree_sitter/*.h",
+  "/tests/incremental.rs",
 ]
 
 [lib]
 path = "bindings/rust/lib.rs"
 
 [dependencies]
-tree-sitter-language = "0.1"
+tree-sitter-language = "0.1.9"
 
 [dev-dependencies]
-tree-sitter = "0.26.3"
+tree-sitter = "0.27.3"
 
 [build-dependencies]
-cc = "1.2.51"
+cc = "1.15.0"

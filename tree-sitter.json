@@ -14,8 +14,8 @@
   "metadata": {
     "version": "1.1.2",
     "license": "MIT",
-    "description": "a tree-sitter for perl language.",
-    "namespace": "io.ganezdragon.tree-sitter-perl",
+    "description": "Perl grammar for Tree-sitter",
+    "namespace": "io.github.dekobon.tree-sitter-perl",
     "authors": [
       {
         "name": "ganezdragon",
@@ -23,15 +23,15 @@
       }
     ],
     "links": {
-      "repository": "git://github.com/ganezdragon/tree-sitter-perl.git"
+      "repository": "https://github.com/dekobon/tree-sitter-perl"
     }
   },
   "bindings": {
     "c": true,
-    "go": false,
+    "go": true,
     "node": true,
-    "python": false,
+    "python": true,
     "rust": true,
-    "swift": false
+    "swift": true
   }
 }

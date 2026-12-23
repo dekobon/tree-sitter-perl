@@ -26,15 +26,26 @@ community.
 
 ## Try the parser
 
-You’ll need Git, Node.js with npm, and a C/C++ build toolchain. To try this
-fork’s changes, build from the checkout below. The npm package name in
-[`package.json`](package.json) still refers to upstream.
+You’ll need Git, Node.js with npm, Python, and a C/C++ build toolchain.
+For development, use Node.js 22 (22.22.2 or later), 24 (24.15.0 or later),
+or 26+. The following commands use the grammar in this checkout:
 
 ```sh
 git clone https://github.com/dekobon/tree-sitter-perl.git
 cd tree-sitter-perl
 npm ci
 npx tree-sitter parse examples/heredoc.pl
+```
+
+If the Linux CLI binary reports a missing `GLIBC` version, use Cargo to build
+the locked CLI version locally. Run these commands after `npm ci` so both
+`npx` and the npm scripts use the local build:
+
+```sh
+version=$(node -p 'require("./node_modules/tree-sitter-cli/package.json").version')
+cargo install tree-sitter-cli --version "$version" --locked --root node_modules/.local
+ln -sf ../.local/bin/tree-sitter node_modules/.bin/tree-sitter
+npm test
 ```
 
 The [example](examples/heredoc.pl) starts with two heredocs in one call:
@@ -51,11 +62,130 @@ Look for two `heredoc_initializer` nodes inside the call. The two
 `heredoc_body_statement` nodes follow the call in the same order. Replace
 `examples/heredoc.pl` with your own file to inspect its syntax tree.
 
-## Using the grammar in a tool
+## Language bindings
 
-The repository includes bindings for [C](bindings/c/), [Node.js](bindings/node/),
-and [Rust](bindings/rust/). The [Rust example](bindings/rust/lib.rs) shows how
-to load the grammar and parse a string.
+All six bindings use the same generated parser and external scanner. The
+examples below use a local checkout so you can try them before a release.
+The C API, Go module, and Swift package keep the grammar name `perl`.
+The npm, Python, and Rust packages use fork-specific names.
+
+| Binding | Package or library | Working example |
+|---|---|---|
+| C | `libtree-sitter-perl` | [Parse a heredoc](bindings/c/test.c) |
+| Go | `github.com/dekobon/tree-sitter-perl/bindings/go` | [Parse a heredoc](bindings/go/binding_test.go) |
+| Node.js | `@dekobon/tree-sitter-perl` | [Parse a require expression](bindings/node/binding_test.js) |
+| Python | `dekobon-tree-sitter-perl` | [Parse a heredoc](bindings/python/tests/test_binding.py) |
+| Rust | `dekobon-tree-sitter-perl` | [Reparse after an edit](tests/incremental.rs) |
+| Swift | `TreeSitterPerl` | [Parse a heredoc](bindings/swift/TreeSitterPerlTests/TreeSitterPerlTests.swift) |
+
+### Python
+
+In a Python 3.11+ virtual environment, run `python -m pip install '.[core]'`
+from this checkout. The `core` extra installs the Tree-sitter runtime.
+
+```python
+from tree_sitter import Language, Parser
+import dekobon_tree_sitter_perl as perl
+
+parser = Parser(Language(perl.language()))
+print(parser.parse(b"require Foo;").root_node)
+```
+
+### Node.js
+
+After running `npm ci` in this checkout, run
+`npm install tree-sitter@0.25 ../tree-sitter-perl` in a neighboring Node.js
+project. In an ES module:
+
+```js
+import Parser from "tree-sitter";
+import perl from "@dekobon/tree-sitter-perl";
+
+const parser = new Parser();
+parser.setLanguage(perl);
+console.log(parser.parse("require Foo;").rootNode.toString());
+```
+
+### Rust
+
+Add the following to your application's `Cargo.toml`:
+
+```toml
+[dependencies]
+tree-sitter = "0.27.3"
+dekobon-tree-sitter-perl = { path = "../tree-sitter-perl" }
+```
+
+```rust
+let mut parser = tree_sitter::Parser::new();
+parser.set_language(&dekobon_tree_sitter_perl::LANGUAGE.into()).unwrap();
+let tree = parser.parse("require Foo;", None).unwrap();
+println!("{}", tree.root_node().to_sexp());
+```
+
+### Go
+
+Use Go 1.23+ with cgo enabled and a C compiler. From a neighboring Go module,
+run `go mod edit -replace github.com/dekobon/tree-sitter-perl=../tree-sitter-perl`
+and `go get github.com/dekobon/tree-sitter-perl/bindings/go github.com/tree-sitter/go-tree-sitter@v0.25.0`.
+Use module mode (`go build -mod=mod` if your project has a `vendor/` directory).
+`go mod vendor` omits C sources and headers used by both the grammar and runtime.
+
+```go
+package main
+
+import (
+    "fmt"
+    perl "github.com/dekobon/tree-sitter-perl/bindings/go"
+    sitter "github.com/tree-sitter/go-tree-sitter"
+)
+
+func main() {
+    parser := sitter.NewParser()
+    defer parser.Close()
+    if err := parser.SetLanguage(sitter.NewLanguage(perl.Language())); err != nil {
+        panic(err)
+    }
+    tree := parser.Parse([]byte("require Foo;"), nil)
+    defer tree.Close()
+    fmt.Println(tree.RootNode().ToSexp())
+}
+```
+
+### C
+
+Install the Tree-sitter runtime and development headers (0.25 or later).
+Run `make` to build the grammar. To install locally and compile the C example:
+
+```sh
+make install PREFIX="$HOME/.local"
+export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+cc bindings/c/test.c -o test-c $(pkg-config --cflags --libs tree-sitter-perl tree-sitter)
+```
+
+Include `<tree_sitter/tree-sitter-perl.h>` and pass `tree_sitter_perl()` to
+`ts_parser_set_language`. CMake also provides a `tree-sitter-perl` target.
+
+### Swift
+
+In `Package.swift`, add `.package(path: "../tree-sitter-perl")` and
+`.package(url: "https://github.com/tree-sitter/tree-sitter", .upToNextMinor(from: "0.26.13"))`.
+Add the `TreeSitterPerl` and `TreeSitter` products to your target.
+
+```swift
+import TreeSitter
+import TreeSitterPerl
+
+let parser = ts_parser_new()!
+defer { ts_parser_delete(parser) }
+precondition(ts_parser_set_language(parser, tree_sitter_perl()))
+let code = "require Foo;"
+let tree = ts_parser_parse_string(parser, nil, code, UInt32(code.utf8.count))!
+defer { ts_tree_delete(tree) }
+print(ts_node_has_error(ts_tree_root_node(tree))) // false
+```
+
+## Exploring syntax trees
 
 For queries and code analysis, use [the node types](src/node-types.json) to
 look up node names and fields. The [test corpus](test/corpus/) pairs Perl
@@ -75,23 +205,39 @@ npm run example   # Parse every file in examples/ and report statistics
 ```
 
 If you switch branches and see unexpected results, run `npm test -- --rebuild`
-to force a fresh build. For scanner changes, also run the C tests and the
-incremental parsing tests (requires Rust and Cargo):
+to force a fresh build. To run the binding tests, use the commands below
+from the repository root after installing the relevant prerequisites:
 
 ```sh
 cc -std=c11 -Isrc test/scanner.c -o test-scanner
 ./test-scanner
-cargo test --test incremental
+make test-c                         # Requires pkg-config and the Tree-sitter runtime
+go test ./...
+node --test bindings/node/binding_test.js
+python bindings/python/tests/test_binding.py
+cargo test                          # Includes incremental parsing tests
+swift test
 ```
 
 ### Other builds and maintenance
 
 - **WebAssembly:** Run `npm run build-wasm` with Docker running.
-- **Native Node.js binding:** Run `npm run build`. The separate
-  `npm run pre-build` script targets Electron.
-- **Tree-sitter CLI upgrades:** After updating `tree-sitter-cli`, run
-  `npm run update-bindings` and `npm run generate`. Review the generated
-  changes and rerun the tests.
+- **Native Node.js binding:** Run `npm run build`. To create a Node-API
+  binary for the current platform in `prebuilds/`, run `npm run pre-build`.
+- **Tree-sitter CLI upgrades:** Run `tree-sitter init --update` only in a
+  disposable checkout. It overwrites the fork’s Python packaging, Node.js
+  loader, and tests. Port relevant template changes manually, then run
+  `npm run generate`, `npm test`, and `node --test bindings/node/binding_test.js`.
+
+## Releases
+
+Keep the version in the package manifests and C builds in sync. Publish a
+GitHub release tagged `vX.Y.Z` so Go and Swift can resolve the same revision.
+The [release workflow](.github/workflows/publish.yml) runs the binding tests,
+packages the C sources as a workflow artifact, and builds packages for npm,
+GitHub Packages, crates.io, and PyPI. Configure `NPM_AUTH_TOKEN` and
+`CRATES_TOKEN` in the repository and register `publish.yml` as a trusted
+publisher on PyPI before publishing.
 
 ## Related project
 

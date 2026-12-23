@@ -25,7 +25,7 @@ type NodeInfo =
  *
  * @example
  * import Parser from "tree-sitter";
- * import Perl from "tree-sitter-perl";
+ * import Perl from "@dekobon/tree-sitter-perl";
  *
  * const parser = new Parser();
  * parser.setLanguage(Perl);

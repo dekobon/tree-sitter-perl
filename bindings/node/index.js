@@ -1,17 +1,18 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import load from "node-gyp-build";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-const binding = typeof process.versions.bun === "string"
-  // Support `bun build --compile` by being statically analyzable enough to find the .node file at build-time
-  ? await import(`${root}/prebuilds/${process.platform}-${process.arch}/tree-sitter-perl.node`)
-  : (await import("node-gyp-build")).default(root);
-
-try {
-  const nodeTypes = await import(`${root}/src/node-types.json`, { with: { type: "json" } });
-  binding.nodeTypeInfo = nodeTypes.default;
-} catch { }
+const standalone = typeof process.versions.bun === "string" && Bun.isStandaloneExecutable;
+// Bun needs static references to embed both resources in a standalone executable.
+const binding = standalone
+  ? require(`../../prebuilds/${process.platform}-${process.arch}/tree-sitter-perl.node`)
+  : load(root);
+binding.nodeTypeInfo = standalone
+  ? require("../../src/node-types.json")
+  : createRequire(import.meta.url)("../../src/node-types.json");
 
 const queries = [
   ["HIGHLIGHTS_QUERY", `${root}/queries/highlights.scm`],

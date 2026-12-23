@@ -1,4 +1,4 @@
-// swift-tools-version:5.3
+// swift-tools-version:5.8
 
 import PackageDescription
 
@@ -8,13 +8,22 @@ let package = Package(
     products: [
         .library(name: "TreeSitterPerl", targets: ["TreeSitterPerl"]),
     ],
-    dependencies: [],
+    dependencies: [
+        .package(url: "https://github.com/tree-sitter/tree-sitter", .upToNextMinor(from: "0.26.13")),
+    ],
     targets: [
         .target(name: "TreeSitterPerl",
                 path: ".",
                 exclude: [
                     "binding.gyp",
-                    "bindings",
+                    "bindings/swift",
+                    "bindings/go",
+                    "bindings/node",
+                    "bindings/python",
+                    "bindings/rust",
+                    "bindings/c/tree-sitter-perl.pc.in",
+                    "test",
+                    "tests",
                     "Cargo.toml",
                     "examples",
                     "grammar.js",
@@ -29,7 +38,13 @@ let package = Package(
                     "src/parser.c",
                     "src/scanner.c",
                 ],
-                publicHeadersPath: "bindings/swift",
-                cSettings: [.headerSearchPath("src")])
-    ]
+                publicHeadersPath: "bindings/c/tree_sitter",
+                cSettings: [.headerSearchPath("src")]),
+        .testTarget(
+            name: "TreeSitterPerlTests",
+            dependencies: ["TreeSitterPerl", .product(name: "TreeSitter", package: "tree-sitter")],
+            path: "bindings/swift/TreeSitterPerlTests"
+        ),
+    ],
+    cLanguageStandard: .c11
 )

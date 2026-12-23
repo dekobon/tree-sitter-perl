@@ -1,44 +1,60 @@
-name: Publish packages to respective artifactory
+name: Publish packages
 
 on:
   release:
-    types: [created]
+    types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    uses: ./.github/workflows/build.yml
+
   build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: true
-      matrix:
-        os: [ubuntu-latest]
+    needs: test
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20.11.1
+          node-version: 26.x
       - run: npm ci
-      - run: npm run pre-build
-      - run: npm run build
+      - run: npm run generate
+      # Let musl installations fall back to a source build rather than loading glibc.
+      - run: npm run prebuildify -- --tag-libc glibc
+      - name: Test the packaged native binary without a local build directory
+        run: |
+          npm pack
+          mkdir packaged
+          tar -xzf ./*.tgz -C packaged
+          node --test packaged/package/bindings/node/binding_test.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: '*.tgz'
+          if-no-files-found: error
 
   publish-to-npm:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: 20.11.1
+          node-version: 26.x
           registry-url: https://registry.npmjs.org/
 
       - name: Publish to npm
-        run: npm publish
+        run: npm publish ./*.tgz --access public
         env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_AUTH_TOKEN}}
-  
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+
   publish-to-github:
     needs: build
     runs-on: ubuntu-latest
@@ -46,22 +62,78 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/download-artifact@v8
         with:
-          node-version: 20.11.1
+          name: npm-package
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
           registry-url: https://npm.pkg.github.com/
-          scope: "@ganezdragon"
-      - run: npm publish --access public 
+          scope: "@dekobon"
+      - run: npm publish ./*.tgz --access public
         env:
-          NODE_AUTH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   publish-to-crates:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Setup Rust
-        uses: actions/setup-rust@v1
+      - uses: actions/checkout@v7
+      - name: Set up stable Rust
+        run: rustup default stable
+      - run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN }}
+
+  source-packages:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package C sources and generated parser
+        run: |
+          git archive --prefix=tree-sitter-perl/ -o tree-sitter-perl-c.tar.gz HEAD \
+            LICENSE README.md Makefile CMakeLists.txt bindings/c src grammar.js tree-sitter.json
+      - uses: actions/upload-artifact@v7
         with:
-          rust-version: stable
-      - run: cargo publish --token ${{ secrets.CRATES_TOKEN }}
+          name: c-source
+          path: tree-sitter-perl-c.tar.gz
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install build
+      - run: python -m build --sdist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-sdist
+          path: dist/*.tar.gz
+
+  wheels:
+    needs: test
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pypa/cibuildwheel@v4.4.0
+        env:
+          CIBW_ARCHS: native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  publish-to-pypi:
+    needs: [source-packages, wheels]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

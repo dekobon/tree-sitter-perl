@@ -1,5 +1,6 @@
-LANGUAGE_NAME := tree-sitter-ganezdragon-perl
-HOMEPAGE_URL := git://github.com/ganezdragon/tree-sitter-perl.git
+LANGUAGE_NAME := tree-sitter-perl
+DESCRIPTION := Perl grammar for Tree-sitter
+HOMEPAGE_URL := https://github.com/dekobon/tree-sitter-perl
 VERSION := 1.1.2
 
 # repository
@@ -72,18 +73,14 @@ $(LANGUAGE_NAME).pc: bindings/c/$(LANGUAGE_NAME).pc.in
 		-e 's|@PROJECT_HOMEPAGE_URL@|$(HOMEPAGE_URL)|' \
 		-e 's|@CMAKE_INSTALL_PREFIX@|$(PREFIX)|' $< > $@
 
-$(SRC_DIR)/grammar.json: grammar.js
-	$(TS) generate --no-parser $^
-
-$(PARSER): $(SRC_DIR)/grammar.json
-	$(TS) generate $^
+generate:
+	$(TS) generate
 
 install: all
-	install -d '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/ganezdragon-perl '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter '$(DESTDIR)$(PCLIBDIR)' '$(DESTDIR)$(LIBDIR)'
+	install -d '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter '$(DESTDIR)$(PCLIBDIR)' '$(DESTDIR)$(LIBDIR)'
 	install -m644 bindings/c/tree_sitter/$(LANGUAGE_NAME).h '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter/$(LANGUAGE_NAME).h
 	install -m644 $(LANGUAGE_NAME).pc '$(DESTDIR)$(PCLIBDIR)'/$(LANGUAGE_NAME).pc
 	install -m644 lib$(LANGUAGE_NAME).a '$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).a
-	install -m755 lib$(LANGUAGE_NAME).$(SOEXT) '$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).$(SOEXTVER)
 ifneq ($(findstring mingw32,$(MACHINE)),)
 	install -d '$(DESTDIR)$(BINDIR)'
 	install -m755 lib$(LANGUAGE_NAME).dll '$(DESTDIR)$(BINDIR)'/lib$(LANGUAGE_NAME).dll
@@ -94,7 +91,8 @@ else
 	cd '$(DESTDIR)$(LIBDIR)' && ln -sf lib$(LANGUAGE_NAME).$(SOEXTVER_MAJOR) lib$(LANGUAGE_NAME).$(SOEXT)
 endif
 ifneq ($(wildcard queries/*.scm),)
-	install -m644 queries/*.scm '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/ganezdragon-perl
+	install -d '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/perl
+	install -m644 queries/*.scm '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/perl
 endif
 
 uninstall:
@@ -104,12 +102,18 @@ uninstall:
 		'$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).$(SOEXT) \
 		'$(DESTDIR)$(INCLUDEDIR)'/tree_sitter/$(LANGUAGE_NAME).h \
 		'$(DESTDIR)$(PCLIBDIR)'/$(LANGUAGE_NAME).pc
-	$(RM) -r '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/ganezdragon-perl
+ifneq ($(wildcard queries/*.scm),)
+	$(RM) $(patsubst queries/%,$(DESTDIR)$(DATADIR)/tree-sitter/queries/perl/%,$(wildcard queries/*.scm))
+endif
 
 clean:
-	$(RM) $(OBJS) $(LANGUAGE_NAME).pc lib$(LANGUAGE_NAME).a lib$(LANGUAGE_NAME).$(SOEXT) lib$(LANGUAGE_NAME).dll.a
+	$(RM) $(OBJS) $(LANGUAGE_NAME).pc lib$(LANGUAGE_NAME).a lib$(LANGUAGE_NAME).$(SOEXT) lib$(LANGUAGE_NAME).dll.a test-c
 
 test:
 	$(TS) test
 
-.PHONY: all install uninstall clean test
+test-c: lib$(LANGUAGE_NAME).a
+	$(CC) $(CFLAGS) -Ibindings/c bindings/c/test.c $< $(LDFLAGS) $$(pkg-config --cflags --libs tree-sitter) -o test-c
+	./test-c
+
+.PHONY: all generate install uninstall clean test test-c $(LANGUAGE_NAME).pc

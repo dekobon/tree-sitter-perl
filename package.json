@@ -1,23 +1,22 @@
 {
-  "name": "@ganezdragon/tree-sitter-perl",
+  "name": "@dekobon/tree-sitter-perl",
   "version": "1.1.2",
-  "description": "a tree-sitter for perl language.",
-  "main": "bindings/node",
-  "types": "bindings/node",
+  "description": "Perl grammar for Tree-sitter",
+  "main": "bindings/node/index.js",
+  "types": "bindings/node/index.d.ts",
   "engines": {
-    "node": ">=16.14.2"
+    "node": ">=18"
   },
   "scripts": {
     "install": "node-gyp-build",
-    "pre-build": "prebuild -r electron -t 23.0.0 -t 25.0.0",
+    "pre-build": "npm run prebuildify",
     "build": "tree-sitter generate && node-gyp build",
     "build-wasm": "tree-sitter build -w",
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
     "example": "tree-sitter parse examples/* --quiet --stat",
-    "update-bindings": "tree-sitter init --update",
     "version-bump-patch": "tree-sitter version --bump patch",
-    "prebuildify": "prebuildify --napi --strip"
+    "prebuildify": "prebuildify --napi --strip --name tree-sitter-perl"
   },
   "keywords": [
     "perl",
@@ -26,39 +25,29 @@
   ],
   "files": [
     "grammar.js",
+    "tree-sitter.json",
     "binding.gyp",
     "prebuilds/**",
     "bindings/node/*",
     "queries/*",
-    "src/**"
+    "src/*.c",
+    "src/*.json",
+    "src/tree_sitter/*.h"
   ],
   "type": "module",
-  "repository": "git://github.com/ganezdragon/tree-sitter-perl.git",
+  "repository": "github:dekobon/tree-sitter-perl",
   "author": "ganezdragon",
   "license": "MIT",
   "dependencies": {
-    "node-addon-api": "^7.1.0",
-    "node-gyp-build": "^4.8.0",
-    "prebuild-install": "^7.1.1"
+    "node-addon-api": "^8.9.2",
+    "node-gyp-build": "^4.8.4"
   },
   "peerDependencies": {
-    "tree-sitter": "^0.21.0"
-  },
-  "peerDependenciesMeta": {
-    "tree_sitter": {
-      "optional": true
-    }
+    "tree-sitter": "^0.25.1"
   },
   "devDependencies": {
-    "@electron/rebuild": "^3.4.1",
-    "node-gyp": "^10.0.1",
-    "prebuild": "^12.1.0",
-    "prebuildify": "^6.0.0",
-    "tree-sitter-cli": "^0.26.3"
-  },
-  "overrides": {
-    "prebuild": {
-      "node-gyp": "$node-gyp"
-    }
+    "node-gyp": "^13.2.0",
+    "prebuildify": "^6.0.1",
+    "tree-sitter-cli": "^0.27.3"
   }
 }

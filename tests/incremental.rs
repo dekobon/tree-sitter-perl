@@ -14,7 +14,7 @@ fn edit_substitution_replacement() {
 fn check_edit(source: &str, before_edit: &str) {
     let mut parser = Parser::new();
     parser
-        .set_language(&tree_sitter_perl::LANGUAGE.into())
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
         .unwrap();
     let mut old = parser.parse(source, None).unwrap();
     assert!(!old.root_node().has_error(), "{}", source);
@@ -45,7 +45,7 @@ fn compare(actual: tree_sitter::Node, expected: tree_sitter::Node) {
     assert_eq!(actual.range(), expected.range());
     assert_eq!(actual.is_missing(), expected.is_missing());
     assert_eq!(actual.child_count(), expected.child_count());
-    for i in 0..actual.child_count() as u32 {
+    for i in 0..actual.child_count() {
         compare(actual.child(i).unwrap(), expected.child(i).unwrap());
     }
 }

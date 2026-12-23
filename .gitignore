@@ -30,6 +30,9 @@ dist/
 *.pc
 *.exp
 *.lib
+/test-c
+__pycache__/
+.swiftpm/
 
 # Zig artifacts
 .zig-cache/

@@ -1,44 +1,96 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
-name: Node.js CI
+name: Grammar and bindings
 
 on:
+  workflow_call:
   push:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
     types: [ opened, synchronize, reopened, edited, ready_for_review ]
 
+permissions:
+  contents: read
+
 jobs:
-  scanner:
+  c:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test scanner state and capacity
         run: |
           cc -std=c11 -Isrc test/scanner.c -o "$RUNNER_TEMP/test-scanner"
           "$RUNNER_TEMP/test-scanner"
-      - name: Test incremental parsing
-        run: cargo test --test incremental
+      - uses: actions/checkout@v7
+        with:
+          repository: tree-sitter/tree-sitter
+          ref: v0.27.3
+          path: runtime
+      - name: Test C binding against the Tree-sitter runtime
+        run: |
+          make -C runtime install PREFIX="$RUNNER_TEMP/runtime"
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/runtime/lib/pkgconfig"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/runtime/lib"
+          make test-c
+          cmake -S . -B "$RUNNER_TEMP/cmake" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/grammar" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build "$RUNNER_TEMP/cmake" --target install
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/grammar/lib/pkgconfig:$PKG_CONFIG_PATH"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/grammar/lib:$LD_LIBRARY_PATH"
+          read -ra flags <<< "$(pkg-config --cflags --libs tree-sitter-perl tree-sitter)"
+          cc -std=c11 bindings/c/test.c -o "$RUNNER_TEMP/test-installed" "${flags[@]}"
+          "$RUNNER_TEMP/test-installed"
 
-  build:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test
 
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.15']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install '.[core]'
+      - run: python bindings/python/tests/test_binding.py
+
+  swift:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+
+  node:
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
-        node-version: [20.x, 22.x, 24.x]
+        node-version: [22.x, 24.x, 26.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
     - run: npm ci
     - run: npm run generate
+    - run: git diff --exit-code -- src/
+    - run: node --test bindings/node/binding_test.js
     - run: npm run test
     - run: npm run example

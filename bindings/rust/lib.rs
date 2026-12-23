@@ -4,10 +4,9 @@
 //! tree-sitter [`Parser`], and then use the parser to parse some code:
 //!
 //! ```
-//! let code = r#"
-//! "#;
+//! let code = "require Foo;";
 //! let mut parser = tree_sitter::Parser::new();
-//! let language = tree_sitter_perl::LANGUAGE;
+//! let language = dekobon_tree_sitter_perl::LANGUAGE;
 //! parser
 //!     .set_language(&language.into())
 //!     .expect("Error loading Perl parser");
@@ -15,7 +14,7 @@
 //! assert!(!tree.root_node().has_error());
 //! ```
 //!
-//! [`Parser`]: https://docs.rs/tree-sitter/0.26.3/tree_sitter/struct.Parser.html
+//! [`Parser`]: https://docs.rs/tree-sitter/0.27.3/tree_sitter/struct.Parser.html
 //! [tree-sitter]: https://tree-sitter.github.io/
 
 use tree_sitter_language::LanguageFn;
