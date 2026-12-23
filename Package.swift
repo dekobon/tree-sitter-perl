@@ -3,16 +3,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "TreeSitterPerl",
+    name: "DekobonTreeSitterPerl",
     platforms: [.macOS(.v10_13), .iOS(.v11)],
     products: [
-        .library(name: "TreeSitterPerl", targets: ["TreeSitterPerl"]),
+        .library(name: "DekobonTreeSitterPerl", targets: ["DekobonTreeSitterPerl"]),
     ],
     dependencies: [
         .package(url: "https://github.com/tree-sitter/tree-sitter", .upToNextMinor(from: "0.26.13")),
     ],
     targets: [
-        .target(name: "TreeSitterPerl",
+        .target(name: "DekobonTreeSitterPerl",
                 path: ".",
                 exclude: [
                     "binding.gyp",
@@ -21,7 +21,7 @@ let package = Package(
                     "bindings/node",
                     "bindings/python",
                     "bindings/rust",
-                    "bindings/c/tree-sitter-perl.pc.in",
+                    "bindings/c/dekobon-tree-sitter-perl.pc.in",
                     "test",
                     "tests",
                     "Cargo.toml",
@@ -35,14 +35,14 @@ let package = Package(
                     "src/node-types.json",
                 ],
                 sources: [
-                    "src/parser.c",
-                    "src/scanner.c",
+                    "bindings/c/native/language.c",
+                    "bindings/c/native/external.c",
                 ],
-                publicHeadersPath: "bindings/c/tree_sitter",
+                publicHeadersPath: "bindings/c/dekobon",
                 cSettings: [.headerSearchPath("src")]),
         .testTarget(
             name: "TreeSitterPerlTests",
-            dependencies: ["TreeSitterPerl", .product(name: "TreeSitter", package: "tree-sitter")],
+            dependencies: ["DekobonTreeSitterPerl", .product(name: "TreeSitter", package: "tree-sitter")],
             path: "bindings/swift/TreeSitterPerlTests"
         ),
     ],

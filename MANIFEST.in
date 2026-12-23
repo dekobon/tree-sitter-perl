@@ -1,3 +1,5 @@
-include bindings/c/tree_sitter/tree-sitter-perl.h
+include bindings/c/dekobon/tree-sitter-perl.h
+include bindings/c/native/*.c bindings/c/native/*.h
+include src/*.c
 include src/tree_sitter/*.h
 include bindings/python/tests/test_binding.py

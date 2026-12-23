@@ -3,7 +3,7 @@ package tree_sitter_perl_test
 import (
 	"testing"
 
-	perl "github.com/dekobon/tree-sitter-perl/bindings/go"
+	perl "github.com/dekobon/tree-sitter-perl/v2/bindings/go"
 	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 

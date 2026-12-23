@@ -10,9 +10,9 @@
       ],
       "sources": [
         "bindings/node/binding.cc",
-        "src/parser.c",
+        "bindings/c/native/language.c",
         # NOTE: if your language has an external scanner, add it here.
-        "src/scanner.c"
+        "bindings/c/native/external.c"
       ],
       "cflags_c": [
         "-std=c11",

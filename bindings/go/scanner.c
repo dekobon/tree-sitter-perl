@@ -1,1 +1,1 @@
-#include "../../src/scanner.c"
+#include "../c/native/external.c"

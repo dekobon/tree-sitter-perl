@@ -66,17 +66,17 @@ Look for two `heredoc_initializer` nodes inside the call. The two
 
 All six bindings use the same generated parser and external scanner. The
 examples below use a local checkout so you can try them before a release.
-The C API, Go module, and Swift package keep the grammar name `perl`.
-The npm, Python, and Rust packages use fork-specific names.
+The grammar keeps the name `perl`. All six packages use fork-specific names.
+See the [v2 migration guide](docs/migration.md) for changes from v1.
 
 | Binding | Package or library | Working example |
 |---|---|---|
-| C | `libtree-sitter-perl` | [Parse a heredoc](bindings/c/test.c) |
-| Go | `github.com/dekobon/tree-sitter-perl/bindings/go` | [Parse a heredoc](bindings/go/binding_test.go) |
+| C | `libdekobon-tree-sitter-perl` | [Parse a heredoc](bindings/c/test.c) |
+| Go | `github.com/dekobon/tree-sitter-perl/v2/bindings/go` | [Parse a heredoc](bindings/go/binding_test.go) |
 | Node.js | `@dekobon/tree-sitter-perl` | [Parse a require expression](bindings/node/binding_test.js) |
 | Python | `dekobon-tree-sitter-perl` | [Parse a heredoc](bindings/python/tests/test_binding.py) |
 | Rust | `dekobon-tree-sitter-perl` | [Reparse after an edit](tests/incremental.rs) |
-| Swift | `TreeSitterPerl` | [Parse a heredoc](bindings/swift/TreeSitterPerlTests/TreeSitterPerlTests.swift) |
+| Swift | `DekobonTreeSitterPerl` | [Parse a heredoc](bindings/swift/TreeSitterPerlTests/TreeSitterPerlTests.swift) |
 
 ### Python
 
@@ -126,8 +126,8 @@ println!("{}", tree.root_node().to_sexp());
 ### Go
 
 Use Go 1.23+ with cgo enabled and a C compiler. From a neighboring Go module,
-run `go mod edit -replace github.com/dekobon/tree-sitter-perl=../tree-sitter-perl`
-and `go get github.com/dekobon/tree-sitter-perl/bindings/go github.com/tree-sitter/go-tree-sitter@v0.25.0`.
+run `go mod edit -replace github.com/dekobon/tree-sitter-perl/v2=../tree-sitter-perl`
+and `go get github.com/dekobon/tree-sitter-perl/v2/bindings/go github.com/tree-sitter/go-tree-sitter@v0.25.0`.
 Use module mode (`go build -mod=mod` if your project has a `vendor/` directory).
 `go mod vendor` omits C sources and headers used by both the grammar and runtime.
 
@@ -136,7 +136,7 @@ package main
 
 import (
     "fmt"
-    perl "github.com/dekobon/tree-sitter-perl/bindings/go"
+    perl "github.com/dekobon/tree-sitter-perl/v2/bindings/go"
     sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
@@ -160,25 +160,26 @@ Run `make` to build the grammar. To install locally and compile the C example:
 ```sh
 make install PREFIX="$HOME/.local"
 export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-cc bindings/c/test.c -o test-c $(pkg-config --cflags --libs tree-sitter-perl tree-sitter)
+cc bindings/c/test.c -o test-c $(pkg-config --cflags --libs dekobon-tree-sitter-perl tree-sitter)
 ```
 
-Include `<tree_sitter/tree-sitter-perl.h>` and pass `tree_sitter_perl()` to
-`ts_parser_set_language`. CMake also provides a `tree-sitter-perl` target.
+Include `<dekobon/tree-sitter-perl.h>` and pass `dekobon_tree_sitter_perl()` to
+`ts_parser_set_language`. CMake exports `dekobon::tree-sitter-perl` via
+`find_package(dekobon-tree-sitter-perl CONFIG REQUIRED)`.
 
 ### Swift
 
 In `Package.swift`, add `.package(path: "../tree-sitter-perl")` and
 `.package(url: "https://github.com/tree-sitter/tree-sitter", .upToNextMinor(from: "0.26.13"))`.
-Add the `TreeSitterPerl` and `TreeSitter` products to your target.
+Add the `DekobonTreeSitterPerl` and `TreeSitter` products to your target.
 
 ```swift
 import TreeSitter
-import TreeSitterPerl
+import DekobonTreeSitterPerl
 
 let parser = ts_parser_new()!
 defer { ts_parser_delete(parser) }
-precondition(ts_parser_set_language(parser, tree_sitter_perl()))
+precondition(ts_parser_set_language(parser, dekobon_tree_sitter_perl()))
 let code = "require Foo;"
 let tree = ts_parser_parse_string(parser, nil, code, UInt32(code.utf8.count))!
 defer { ts_tree_delete(tree) }

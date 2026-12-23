@@ -1,4 +1,4 @@
-module github.com/dekobon/tree-sitter-perl
+module github.com/dekobon/tree-sitter-perl/v2
 
 go 1.23
 

@@ -1,7 +1,7 @@
-LANGUAGE_NAME := tree-sitter-perl
+LANGUAGE_NAME := dekobon-tree-sitter-perl
 DESCRIPTION := Perl grammar for Tree-sitter
 HOMEPAGE_URL := https://github.com/dekobon/tree-sitter-perl
-VERSION := 1.1.2
+VERSION := 2.0.0
 
 # repository
 SRC_DIR := src
@@ -18,8 +18,8 @@ PCLIBDIR ?= $(LIBDIR)/pkgconfig
 
 # source/object files
 PARSER := $(SRC_DIR)/parser.c
-EXTRAS := $(filter-out $(PARSER),$(wildcard $(SRC_DIR)/*.c))
-OBJS := $(patsubst %.c,%.o,$(PARSER) $(EXTRAS))
+OBJS := bindings/c/native/language.o bindings/c/native/external.o
+QUERYDIR := $(DATADIR)/$(LANGUAGE_NAME)/queries/perl
 
 # flags
 ARFLAGS ?= rcs
@@ -52,6 +52,10 @@ endif
 
 all: lib$(LANGUAGE_NAME).a lib$(LANGUAGE_NAME).$(SOEXT) $(LANGUAGE_NAME).pc
 
+$(OBJS): bindings/c/native/namespace.h $(wildcard src/tree_sitter/*.h)
+bindings/c/native/language.o: $(PARSER)
+bindings/c/native/external.o: src/scanner.c
+
 lib$(LANGUAGE_NAME).a: $(OBJS)
 	$(AR) $(ARFLAGS) $@ $^
 
@@ -77,8 +81,8 @@ generate:
 	$(TS) generate
 
 install: all
-	install -d '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter '$(DESTDIR)$(PCLIBDIR)' '$(DESTDIR)$(LIBDIR)'
-	install -m644 bindings/c/tree_sitter/$(LANGUAGE_NAME).h '$(DESTDIR)$(INCLUDEDIR)'/tree_sitter/$(LANGUAGE_NAME).h
+	install -d '$(DESTDIR)$(INCLUDEDIR)'/dekobon '$(DESTDIR)$(PCLIBDIR)' '$(DESTDIR)$(LIBDIR)'
+	install -m644 bindings/c/dekobon/tree-sitter-perl.h '$(DESTDIR)$(INCLUDEDIR)'/dekobon/
 	install -m644 $(LANGUAGE_NAME).pc '$(DESTDIR)$(PCLIBDIR)'/$(LANGUAGE_NAME).pc
 	install -m644 lib$(LANGUAGE_NAME).a '$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).a
 ifneq ($(findstring mingw32,$(MACHINE)),)
@@ -91,8 +95,8 @@ else
 	cd '$(DESTDIR)$(LIBDIR)' && ln -sf lib$(LANGUAGE_NAME).$(SOEXTVER_MAJOR) lib$(LANGUAGE_NAME).$(SOEXT)
 endif
 ifneq ($(wildcard queries/*.scm),)
-	install -d '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/perl
-	install -m644 queries/*.scm '$(DESTDIR)$(DATADIR)'/tree-sitter/queries/perl
+	install -d '$(DESTDIR)$(QUERYDIR)'
+	install -m644 queries/*.scm '$(DESTDIR)$(QUERYDIR)'
 endif
 
 uninstall:
@@ -100,10 +104,13 @@ uninstall:
 		'$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).$(SOEXTVER) \
 		'$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).$(SOEXTVER_MAJOR) \
 		'$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).$(SOEXT) \
-		'$(DESTDIR)$(INCLUDEDIR)'/tree_sitter/$(LANGUAGE_NAME).h \
+		'$(DESTDIR)$(INCLUDEDIR)'/dekobon/tree-sitter-perl.h \
 		'$(DESTDIR)$(PCLIBDIR)'/$(LANGUAGE_NAME).pc
+ifneq ($(findstring mingw32,$(MACHINE)),)
+	$(RM) '$(DESTDIR)$(BINDIR)'/lib$(LANGUAGE_NAME).dll '$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).dll.a
+endif
 ifneq ($(wildcard queries/*.scm),)
-	$(RM) $(patsubst queries/%,$(DESTDIR)$(DATADIR)/tree-sitter/queries/perl/%,$(wildcard queries/*.scm))
+	$(RM) $(patsubst queries/%,$(DESTDIR)$(QUERYDIR)/%,$(wildcard queries/*.scm))
 endif
 
 clean:

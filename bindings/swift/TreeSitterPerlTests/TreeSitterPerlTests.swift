@@ -1,12 +1,12 @@
 import TreeSitter
-import TreeSitterPerl
+import DekobonTreeSitterPerl
 import XCTest
 
 final class TreeSitterPerlTests: XCTestCase {
     func testHeredoc() throws {
         let parser = try XCTUnwrap(ts_parser_new())
         defer { ts_parser_delete(parser) }
-        XCTAssertTrue(ts_parser_set_language(parser, tree_sitter_perl()))
+        XCTAssertTrue(ts_parser_set_language(parser, dekobon_tree_sitter_perl()))
         let source = "print <<EOF;\nhello\nEOF\n"
         let tree = try XCTUnwrap(ts_parser_parse_string(parser, nil, source, UInt32(source.utf8.count)))
         defer { ts_tree_delete(tree) }

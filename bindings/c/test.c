@@ -1,11 +1,11 @@
 #include <string.h>
 #include <tree_sitter/api.h>
-#include <tree_sitter/tree-sitter-perl.h>
+#include <dekobon/tree-sitter-perl.h>
 
 int main(void) {
     const char source[] = "print <<EOF;\nhello\nEOF\n";
     TSParser *parser = ts_parser_new();
-    if (!ts_parser_set_language(parser, tree_sitter_perl())) {
+    if (!ts_parser_set_language(parser, dekobon_tree_sitter_perl())) {
         ts_parser_delete(parser);
         return 1;
     }

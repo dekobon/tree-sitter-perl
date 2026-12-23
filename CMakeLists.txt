@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 
-project(tree-sitter-perl
-        VERSION "1.1.2"
+project(dekobon-tree-sitter-perl
+        VERSION "2.0.0"
         DESCRIPTION "Perl grammar for Tree-sitter"
         HOMEPAGE_URL "https://github.com/dekobon/tree-sitter-perl"
         LANGUAGES C)
@@ -41,34 +41,44 @@ if(TREE_SITTER_CLI)
                     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-add_library(tree-sitter-perl "${PARSER_DIR}/parser.c" src/scanner.c)
-target_include_directories(tree-sitter-perl
+add_library(dekobon-tree-sitter-perl bindings/c/native/language.c bindings/c/native/external.c)
+add_library(dekobon::tree-sitter-perl ALIAS dekobon-tree-sitter-perl)
+if(NOT TREE_SITTER_ABI_VERSION STREQUAL BUNDLED_ABI)
+  add_custom_target(dekobon-parser DEPENDS "${PARSER_DIR}/parser.c")
+  add_dependencies(dekobon-tree-sitter-perl dekobon-parser)
+endif()
+target_include_directories(dekobon-tree-sitter-perl
                            PRIVATE "${PARSER_DIR}"
                            INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/bindings/c>
                                      $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
-target_compile_definitions(tree-sitter-perl PRIVATE
+target_compile_definitions(dekobon-tree-sitter-perl PRIVATE
                            $<$<BOOL:${TREE_SITTER_REUSE_ALLOCATOR}>:TREE_SITTER_REUSE_ALLOCATOR>
                            $<$<CONFIG:Debug>:TREE_SITTER_DEBUG>)
 
-set_target_properties(tree-sitter-perl
+set_target_properties(dekobon-tree-sitter-perl
                       PROPERTIES
                       C_STANDARD 11
+                      EXPORT_NAME tree-sitter-perl
                       POSITION_INDEPENDENT_CODE ON
                       SOVERSION "${TREE_SITTER_ABI_VERSION}.${PROJECT_VERSION_MAJOR}"
                       DEFINE_SYMBOL "")
 
-configure_file(bindings/c/tree-sitter-perl.pc.in
-               "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-perl.pc" @ONLY)
+configure_file(bindings/c/dekobon-tree-sitter-perl.pc.in
+               "${CMAKE_CURRENT_BINARY_DIR}/dekobon-tree-sitter-perl.pc" @ONLY)
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bindings/c/tree_sitter"
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bindings/c/dekobon"
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
         FILES_MATCHING PATTERN "*.h")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-perl.pc"
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/dekobon-tree-sitter-perl.pc"
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-install(TARGETS tree-sitter-perl
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+install(TARGETS dekobon-tree-sitter-perl EXPORT dekobon-perl
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(EXPORT dekobon-perl NAMESPACE dekobon:: FILE dekobon-tree-sitter-perl-config.cmake
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/dekobon-tree-sitter-perl")
 
 file(GLOB QUERIES queries/*.scm)
 install(FILES ${QUERIES}
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/perl")
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/dekobon-tree-sitter-perl/queries/perl")

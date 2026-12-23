@@ -1,0 +1,8 @@
+// Keep the generated grammar usable by standard loaders. Only the packaged
+// native builds rename these symbols, including all parser-to-scanner calls.
+#define tree_sitter_perl dekobon_tree_sitter_perl
+#define tree_sitter_perl_external_scanner_create dekobon_tree_sitter_perl_external_scanner_create
+#define tree_sitter_perl_external_scanner_destroy dekobon_tree_sitter_perl_external_scanner_destroy
+#define tree_sitter_perl_external_scanner_scan dekobon_tree_sitter_perl_external_scanner_scan
+#define tree_sitter_perl_external_scanner_serialize dekobon_tree_sitter_perl_external_scanner_serialize
+#define tree_sitter_perl_external_scanner_deserialize dekobon_tree_sitter_perl_external_scanner_deserialize

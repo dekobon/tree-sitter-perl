@@ -8,8 +8,8 @@ setup(
             "dekobon_tree_sitter_perl._binding",
             sources=[
                 "bindings/python/dekobon_tree_sitter_perl/binding.c",
-                "src/parser.c",
-                "src/scanner.c",
+                "bindings/c/native/language.c",
+                "bindings/c/native/external.c",
             ],
             include_dirs=["src", "bindings/c"],
             define_macros=[("TREE_SITTER_HIDE_SYMBOLS", None)],

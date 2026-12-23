@@ -31,11 +31,14 @@ jobs:
           export PKG_CONFIG_PATH="$RUNNER_TEMP/runtime/lib/pkgconfig"
           export LD_LIBRARY_PATH="$RUNNER_TEMP/runtime/lib"
           make test-c
+          cc -std=c11 -Isrc -Ibindings/c test/coexist.c src/parser.c src/scanner.c \
+            libdekobon-tree-sitter-perl.a -o "$RUNNER_TEMP/coexist"
+          "$RUNNER_TEMP/coexist"
           cmake -S . -B "$RUNNER_TEMP/cmake" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/grammar" -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build "$RUNNER_TEMP/cmake" --target install
           export PKG_CONFIG_PATH="$RUNNER_TEMP/grammar/lib/pkgconfig:$PKG_CONFIG_PATH"
           export LD_LIBRARY_PATH="$RUNNER_TEMP/grammar/lib:$LD_LIBRARY_PATH"
-          read -ra flags <<< "$(pkg-config --cflags --libs tree-sitter-perl tree-sitter)"
+          read -ra flags <<< "$(pkg-config --cflags --libs dekobon-tree-sitter-perl tree-sitter)"
           cc -std=c11 bindings/c/test.c -o "$RUNNER_TEMP/test-installed" "${flags[@]}"
           "$RUNNER_TEMP/test-installed"
 

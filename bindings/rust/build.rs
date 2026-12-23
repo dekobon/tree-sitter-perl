@@ -25,17 +25,11 @@ fn main() {
         ]);
     }
 
-    let parser_path = src_dir.join("parser.c");
-    c_config.file(&parser_path);
-    println!("cargo:rerun-if-changed={}", parser_path.to_str().unwrap());
-
-    let scanner_path = src_dir.join("scanner.c");
-    if scanner_path.exists() {
-        c_config.file(&scanner_path);
-        println!("cargo:rerun-if-changed={}", scanner_path.to_str().unwrap());
-    }
-
-    c_config.compile("tree-sitter-perl");
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=bindings/c/native");
+    println!("cargo:rerun-if-changed=queries");
+    c_config.files(["bindings/c/native/language.c", "bindings/c/native/external.c"]);
+    c_config.compile("dekobon-tree-sitter-perl");
 
     for query in ["highlights", "injections", "locals", "tags"] {
         println!("cargo:rustc-check-cfg=cfg(with_{query}_query)");
