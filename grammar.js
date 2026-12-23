@@ -169,7 +169,8 @@ export default grammar({
 
     _heredoc_operator: $ => '<<',
 
-    heredoc_body_statement: $ => prec(PRECEDENCE.TERM, seq(
+    // Prefer a completed heredoc over a competing left shift, as in print <<EOF.
+    heredoc_body_statement: $ => prec.dynamic(1, prec(PRECEDENCE.TERM, seq(
       $._imaginary_heredoc_start, // just to track between initializer and body start
       repeat(choice(
         $.interpolation,
@@ -177,7 +178,7 @@ export default grammar({
         $._heredoc_content,
       )),
       $.heredoc_end_identifier
-    )),
+    ))),
 
     pod_statement: $ => prec(PRECEDENCE.COMMENTS, seq(
       /=[\w]+/,

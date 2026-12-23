@@ -121,40 +121,44 @@
       "value": "<<"
     },
     "heredoc_body_statement": {
-      "type": "PREC",
-      "value": 100,
+      "type": "PREC_DYNAMIC",
+      "value": 1,
       "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "_imaginary_heredoc_start"
-          },
-          {
-            "type": "REPEAT",
-            "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "interpolation"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "escape_sequence"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "_heredoc_content"
-                }
-              ]
+        "type": "PREC",
+        "value": 100,
+        "content": {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_imaginary_heredoc_start"
+            },
+            {
+              "type": "REPEAT",
+              "content": {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "interpolation"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "escape_sequence"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_heredoc_content"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "heredoc_end_identifier"
             }
-          },
-          {
-            "type": "SYMBOL",
-            "name": "heredoc_end_identifier"
-          }
-        ]
+          ]
+        }
       }
     },
     "pod_statement": {
