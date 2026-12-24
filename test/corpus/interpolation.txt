@@ -1,0 +1,129 @@
+=================================================
+Unbraced scalar interpolation followed by punctuation
+=================================================
+print "$var1!";
+---
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (scalar_variable))))))
+
+=================================================
+Braced interpolation keeps the whole variable name
+=================================================
+print "${var1}!";
+---
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (scalar_variable))))))
+
+=================================================
+Braced interpolation followed by an adjacent suffix
+=================================================
+print "${var1}suffix";
+---
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (scalar_variable))))))
+
+=================================================
+Braced interpolation keeps the name inside surrounding text
+=================================================
+print "text ${var1} tail";
+---
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (scalar_variable))))))
+
+=================================================
+Escaped dollar before a braced name is not a variable interpolation
+=================================================
+print "\${var1}!";
+---
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted))))
+
+=================================================
+qq braces keep a complete braced interpolation
+=================================================
+qq{${var1}!};
+---
+(source_file
+  (string_qq_quoted
+    (start_delimiter)
+    (interpolation
+      (scalar_variable))
+     (end_delimiter)))
+
+=================================================
+Braced names, special variables and subscripts in strings
+=================================================
+
+"${pkg::var} ${^MATCH} ${1} ${foo[0]} ${foo{key}}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation (scalar_variable))
+    (interpolation (special_scalar_variable))
+    (interpolation (special_scalar_variable))
+    (interpolation (array_access_in_interpolation (scalar_variable) (integer)))
+    (interpolation (hash_access_in_interpolation (scalar_variable) (identifier)))))
+
+=================================================
+Qualified and control names in braced subscripts
+=================================================
+
+"${main::values[0]} ${pkg::map{key}} ${^UTF8CACHE} ${^CAPTURE[0]}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation (array_access_in_interpolation (scalar_variable) (integer)))
+    (interpolation (hash_access_in_interpolation (scalar_variable) (identifier)))
+    (interpolation (special_scalar_variable))
+    (interpolation (array_access_in_interpolation (special_scalar_variable) (integer)))))
+
+=================================================
+Braced array and hash elements preserve index expressions
+=================================================
+
+"${foo[$i+1]} ${foo{1+2}}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        (binary_expression (scalar_variable) (integer))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (binary_expression (integer) (integer))))))

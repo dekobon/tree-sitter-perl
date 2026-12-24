@@ -62,6 +62,14 @@ fn edit_scalar_dereference() {
 }
 
 #[test]
+fn edit_braced_interpolation() {
+    check_replacement(r#"print "$var1!";"#, "$var1", "${var1}");
+    check_replacement("qq{${var1}suffix};", "${var1}", "$var1");
+    check_replacement(r#"print "${foo}";"#, "foo", "foo[0]");
+    check_replacement(r#"print "${foo[0]}";"#, "foo[0]", "pkg::foo{key}");
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

@@ -1531,12 +1531,33 @@ export default grammar({
     // escape_character: $ => '\\[.]+',
 
     interpolation: $ => choice(
+      // Keep qualified and special names distinct from expressions like ${$ref}.
+      alias(/\$\{(?:[a-zA-Z_]\w*)?(?:(?:::|')[a-zA-Z_]\w*)+\}/, $.scalar_variable),
+      alias(/\$\{(?:\^[A-Z_][A-Z_0-9]*|[0-9]+|[!"#$%&'()*+,.\/:;<=>?@\]\[\\_`|~-])\}/, $.special_scalar_variable),
+      alias($._braced_array_element, $.array_access_in_interpolation),
+      alias($._braced_hash_element, $.hash_access_in_interpolation),
       $._variables,
       $.scalar_dereference,
       $.hash_access_in_interpolation,
       $.array_access_in_interpolation,
       // $.function_call_in_interpolation,
     ),
+
+    _braced_element: $ => choice(
+      seq('$', '{', alias($._braced_element_name, $.scalar_variable)),
+      alias(/\$\{\^[A-Z_][A-Z_0-9]*/, $.special_scalar_variable),
+    ),
+    _braced_element_name: $ => seq($._scalar_variable_external, repeat(seq(choice('::', "'"), /[a-zA-Z_]\w*/))),
+    _braced_array_element: $ => seq(
+      $._braced_element,
+      $._braced_index, repeat(choice($._braced_index, $._braced_key)), '}',
+    ),
+    _braced_hash_element: $ => seq(
+      $._braced_element,
+      $._braced_key, repeat(choice($._braced_index, $._braced_key)), '}',
+    ),
+    _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', $._expression), ']'),
+    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', getHashKeyValues($)), '}'),
 
     // print "${\(hello())}";
     // function_call_in_interpolation: $ => seq(
