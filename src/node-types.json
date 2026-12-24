@@ -666,6 +666,10 @@
             "named": true
           },
           {
+            "type": "length_expression",
+            "named": true
+          },
+          {
             "type": "method_invocation",
             "named": true
           },
@@ -970,7 +974,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -995,6 +999,10 @@
         },
         {
           "type": "array_variable",
+          "named": true
+        },
+        {
+          "type": "arrow_operator",
           "named": true
         },
         {
@@ -11067,6 +11075,10 @@
   },
   {
     "type": "@",
+    "named": false
+  },
+  {
+    "type": "@*",
     "named": false
   },
   {
