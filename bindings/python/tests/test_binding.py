@@ -1,10 +1,10 @@
 import unittest
-
 from importlib.resources import files
 
 from tree_sitter import Language, Parser, Query, QueryCursor
 
 import dekobon_tree_sitter_perl as perl
+from dekobon_tree_sitter_perl import queries
 
 
 class TestPerl(unittest.TestCase):
@@ -23,7 +23,7 @@ class TestPerl(unittest.TestCase):
             ("indents", "indent.begin", b"{"),
         ]:
             with self.subTest(name=name):
-                source = files(perl).joinpath(f"{name}.scm").read_text(encoding="utf-8")
+                source = files(queries).joinpath(f"{name}.scm").read_text(encoding="utf-8")
                 captures = QueryCursor(Query(language, source)).captures(root)
                 self.assertTrue(any(n.text.startswith(text) for n in captures[capture]))
 
@@ -33,7 +33,7 @@ class TestPerl(unittest.TestCase):
             b"my ($x, $y, @rest) = @_; state ($a, $b) = (1, 2); our ($pkg, $other);"
         ).root_node
         self.assertFalse(root.has_error, str(root))
-        source = files(perl).joinpath("locals.scm").read_text(encoding="utf-8")
+        source = files(queries).joinpath("locals.scm").read_text(encoding="utf-8")
         captures = QueryCursor(Query(language, source)).captures(root)
         self.assertCountEqual(
             [node.text for node in captures["local.definition"]],

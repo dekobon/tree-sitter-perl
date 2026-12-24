@@ -34,7 +34,8 @@ if(NOT TREE_SITTER_ABI_VERSION STREQUAL BUNDLED_ABI)
                      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
 endif()
 
-if(TREE_SITTER_CLI)
+# Other grammars in a parent project may also define these developer targets.
+if(TREE_SITTER_CLI AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   add_custom_target(ts-generate COMMAND "${TREE_SITTER_CLI}" generate
                     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
   add_custom_target(ts-test COMMAND "${TREE_SITTER_CLI}" test
@@ -44,8 +45,8 @@ endif()
 add_library(dekobon-tree-sitter-perl bindings/c/native/language.c bindings/c/native/external.c)
 add_library(dekobon::tree-sitter-perl ALIAS dekobon-tree-sitter-perl)
 if(NOT TREE_SITTER_ABI_VERSION STREQUAL BUNDLED_ABI)
-  add_custom_target(dekobon-parser DEPENDS "${PARSER_DIR}/parser.c")
-  add_dependencies(dekobon-tree-sitter-perl dekobon-parser)
+  add_custom_target(${PROJECT_NAME}-parser DEPENDS "${PARSER_DIR}/parser.c")
+  add_dependencies(dekobon-tree-sitter-perl ${PROJECT_NAME}-parser)
 endif()
 target_include_directories(dekobon-tree-sitter-perl
                            PRIVATE "${PARSER_DIR}"
@@ -64,6 +65,13 @@ set_target_properties(dekobon-tree-sitter-perl
                       SOVERSION "${TREE_SITTER_ABI_VERSION}.${PROJECT_VERSION_MAJOR}"
                       DEFINE_SYMBOL "")
 
+foreach(dir LIBDIR INCLUDEDIR)
+  if(IS_ABSOLUTE "${CMAKE_INSTALL_${dir}}")
+    set(PC_${dir} "${CMAKE_INSTALL_${dir}}")
+  else()
+    set(PC_${dir} "\${prefix}/${CMAKE_INSTALL_${dir}}")
+  endif()
+endforeach()
 configure_file(bindings/c/dekobon-tree-sitter-perl.pc.in
                "${CMAKE_CURRENT_BINARY_DIR}/dekobon-tree-sitter-perl.pc" @ONLY)
 

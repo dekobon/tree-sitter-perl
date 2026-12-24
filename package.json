@@ -4,6 +4,12 @@
   "description": "Perl grammar for Tree-sitter",
   "main": "bindings/node/index.js",
   "types": "bindings/node/index.d.ts",
+  "imports": {
+    "#platform": {
+      "bun": "./bindings/node/bun.js",
+      "default": "./bindings/node/node.js"
+    }
+  },
   "engines": {
     "node": ">=18"
   },
@@ -13,7 +19,7 @@
     "build": "tree-sitter generate && node-gyp build",
     "build-wasm": "tree-sitter build -w -o dekobon-tree-sitter-perl.wasm && node test/wasm.mjs",
     "generate": "tree-sitter generate",
-    "lint": "eslint grammar.js bindings/node/*.js test/wasm.mjs",
+    "lint": "eslint grammar.js bindings/node/*.js test/*.mjs",
     "test": "tree-sitter test",
     "example": "tree-sitter parse examples/* --quiet --stat",
     "prebuildify": "prebuildify --napi --strip --name tree-sitter-perl"

@@ -5,13 +5,25 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.request import HTTPRedirectHandler
+from zipfile import ZipFile
 
 from inventory import MODULE, check_wheels, digest
-from registry import missing
+from registry import missing, read
 from validate import NAME, validate
 
 
 class ReleaseTests(unittest.TestCase):
+    @patch("registry.urlopen")
+    def test_registry_token_stays_on_initial_request(self, send):
+        read("https://npm.pkg.github.com/example", "test-token")
+        request = send.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+        redirected = HTTPRedirectHandler().redirect_request(
+            request, None, 302, "Found", {}, "https://example.org/file.tgz"
+        )
+        self.assertFalse(redirected.has_header("Authorization"))
+
     def test_bad_refs(self):
         for ref in ("master", "v2.0.0-rc1", "v1.1.1", "2.0.0"):
             with self.assertRaises(ValueError):
@@ -20,6 +32,18 @@ class ReleaseTests(unittest.TestCase):
     def test_missing_targets(self):
         with self.assertRaisesRegex(ValueError, "missing wheels"):
             check_wheels([], "2.0.0")
+
+    def test_renamed_linux_wheel_cannot_fill_windows_slot(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / f"{MODULE}-2.0.0-cp311-cp311-win_amd64.whl"
+            info = f"{MODULE}-2.0.0.dist-info"
+            with ZipFile(path, "w") as wheel:
+                wheel.writestr(f"{info}/METADATA", f"Name: {NAME}\nVersion: 2.0.0\n")
+                wheel.writestr(
+                    f"{info}/WHEEL", "Tag: cp311-cp311-manylinux_2_17_aarch64\n"
+                )
+            with self.assertRaisesRegex(ValueError, "wheel tag mismatch"):
+                check_wheels([path], "2.0.0")
 
     @patch("registry.read")
     def test_resume_partial_pypi(self, read):

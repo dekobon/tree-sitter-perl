@@ -11,6 +11,16 @@ test("ships valid editor queries", () => {
   }
 });
 
+test("lets consumers customize a loaded query", () => {
+  const original = language.HIGHLIGHTS_QUERY;
+  try {
+    language.HIGHLIGHTS_QUERY = `${original}\n; custom highlights`;
+    assert.ok(language.HIGHLIGHTS_QUERY.endsWith("; custom highlights"));
+  } finally {
+    language.HIGHLIGHTS_QUERY = original;
+  }
+});
+
 test("parses a Perl require expression", () => {
   const parser = new Parser();
   parser.setLanguage(language);

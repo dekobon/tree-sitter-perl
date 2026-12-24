@@ -41,6 +41,15 @@ if bash "$root/scripts/github-release.sh"; then exit 1; fi
 test -e assets/a
 test ! -e published
 touch resume
+# A partial, same-named upload must not be overwritten or published.
+printf 'sec' > assets/b
+if bash "$root/scripts/github-release.sh" > conflict.log 2>&1; then exit 1; fi
+grep -q 'Release assets differ' conflict.log
+test ! -e published
+test "$(cat assets/b)" = sec
+# Simulate the operator removing just the confirmed partial draft asset.
+rm assets/b
+mv downloaded first-download
 bash "$root/scripts/github-release.sh"
 test -e published
 diff -qr bundle assets

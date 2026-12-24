@@ -36,7 +36,7 @@ ifneq ($(findstring darwin,$(MACHINE)),)
 	SOEXT = dylib
 	SOEXTVER_MAJOR = $(SONAME_MAJOR).$(SOEXT)
 	SOEXTVER = $(SONAME_MAJOR).$(SONAME_MINOR).$(SOEXT)
-	LINKSHARED = -dynamiclib -Wl,-install_name,$(LIBDIR)/lib$(LANGUAGE_NAME).$(SOEXTVER),-rpath,@executable_path/../Frameworks
+	LINKSHARED = -dynamiclib -Wl,-install_name,'$(LIBDIR)/lib$(LANGUAGE_NAME).$(SOEXTVER)',-rpath,@executable_path/../Frameworks
 else ifneq ($(findstring mingw32,$(MACHINE)),)
 	SOEXT = dll
 	LINKSHARED += -s -shared -Wl,--out-implib,lib$(LANGUAGE_NAME).dll.a
@@ -71,8 +71,8 @@ endif
 
 $(LANGUAGE_NAME).pc: bindings/c/$(LANGUAGE_NAME).pc.in
 	sed -e 's|@PROJECT_VERSION@|$(VERSION)|' \
-		-e 's|@CMAKE_INSTALL_LIBDIR@|$(LIBDIR:$(PREFIX)/%=%)|' \
-		-e 's|@CMAKE_INSTALL_INCLUDEDIR@|$(INCLUDEDIR:$(PREFIX)/%=%)|' \
+		-e 's|@PC_LIBDIR@|$(subst $(PREFIX)/,$${prefix}/,$(LIBDIR))|' \
+		-e 's|@PC_INCLUDEDIR@|$(subst $(PREFIX)/,$${prefix}/,$(INCLUDEDIR))|' \
 		-e 's|@PROJECT_DESCRIPTION@|$(DESCRIPTION)|' \
 		-e 's|@PROJECT_HOMEPAGE_URL@|$(HOMEPAGE_URL)|' \
 		-e 's|@CMAKE_INSTALL_PREFIX@|$(PREFIX)|' $< > $@
@@ -110,7 +110,7 @@ ifneq ($(findstring mingw32,$(MACHINE)),)
 	$(RM) '$(DESTDIR)$(BINDIR)'/lib$(LANGUAGE_NAME).dll '$(DESTDIR)$(LIBDIR)'/lib$(LANGUAGE_NAME).dll.a
 endif
 ifneq ($(wildcard queries/*.scm),)
-	$(RM) $(patsubst queries/%,$(DESTDIR)$(QUERYDIR)/%,$(wildcard queries/*.scm))
+	$(RM) $(foreach query,$(wildcard queries/*.scm),'$(DESTDIR)$(QUERYDIR)/$(notdir $(query))')
 endif
 
 clean:

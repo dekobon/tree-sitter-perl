@@ -4,6 +4,7 @@
 set -euo pipefail
 root=$PWD
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/consumers.XXXXXXXX")
+trap 'cd "$root" && rm -rf -- "$work"' EXIT
 tag=${2:-}
 repo=github.com/dekobon/tree-sitter-perl
 snippet() {
@@ -11,6 +12,21 @@ snippet() {
 }
 cd "$work"
 case "$1" in
+  node)
+    npm init -y >/dev/null
+    npm install tree-sitter@0.25.1 "${2:?expected an absolute npm tarball path}"
+    package=node_modules/@dekobon/tree-sitter-perl
+    node "$package/bindings/node/binding_test.js"
+    cp "$root/test/bun.mjs" .
+    npm exec --yes --package=esbuild@0.27.3 -- esbuild bun.mjs --bundle --platform=node --format=esm --loader:.node=file --outfile=client.mjs
+    npm exec --yes --package=bun@1.5.0 -- bun build --compile bun.mjs --outfile perl-client
+    mv node_modules disabled-modules
+    ./perl-client
+    mv disabled-modules node_modules
+    mv "$package/prebuilds" disabled-prebuilds
+    npm rebuild @dekobon/tree-sitter-perl
+    node "$package/bindings/node/binding_test.js"
+    ;;
   go)
     go mod init example.org/consumer
     snippet go > main.go
@@ -42,7 +58,7 @@ EOF
     swift run | grep -x false
     ;;
   rust)
-    version=$(node -p "require('$root/package.json').version")
+    version=$(node -p 'require(process.argv[1]).version' "$root/package.json")
     tar -xf "$root/target/package/dekobon-tree-sitter-perl-$version.crate"
     cargo new --vcs none client
     cd client

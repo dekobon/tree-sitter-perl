@@ -24,12 +24,16 @@ Homepage = "https://github.com/dekobon/tree-sitter-perl"
 core = ["tree-sitter~=0.27.0"]
 
 [tool.setuptools]
-package-dir = {"" = "bindings/python"}
-packages = ["dekobon_tree_sitter_perl"]
+packages = ["dekobon_tree_sitter_perl", "dekobon_tree_sitter_perl.queries"]
 include-package-data = false
+
+[tool.setuptools.package-dir]
+"" = "bindings/python"
+"dekobon_tree_sitter_perl.queries" = "queries"
 
 [tool.setuptools.package-data]
 dekobon_tree_sitter_perl = ["*.pyi", "py.typed"]
+"dekobon_tree_sitter_perl.queries" = ["*.scm"]
 
 [tool.cibuildwheel]
 build = "cp311-* cp312-* cp313-* cp314-* cp315-*"

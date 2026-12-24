@@ -83,9 +83,12 @@ platforms need a compiler. The SBOM describes the staged package inventory.
   and registry permissions. For a registry outage or stale index, wait for
   propagation before retrying. Existing bytes must match. Only absent files
   are staged, including individual wheels after a partial PyPI upload.
-- A partial GitHub draft can resume; its assets must compare byte for byte.
-  Stop on a mismatch, expired bundle or an unexpected owner. Investigate
-  before proceeding. Never force-move a public tag or overwrite a version.
+- A draft resumes missing uploads, but a same-named partial file blocks
+  publication. Compare the draft asset against the original `SHA256SUMS`
+  and confirm the tag and owner. Only after confirming an interrupted upload
+  and obtaining approval, remove that one asset from the **draft** in GitHub
+  and rerun the failed job. Investigate any unexplained mismatch, expired
+  bundle or unexpected owner. Never replace published assets or move a tag.
 - If a bad version escaped, notify consumers, deprecate npm or yank the
   affected crate and Python files as appropriate, mark the release notes,
   and publish a corrected version through the entire process. Go and Swift

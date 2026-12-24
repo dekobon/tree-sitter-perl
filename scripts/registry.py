@@ -15,9 +15,12 @@ from validate import NAME, check
 
 
 def read(url, token=None):
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    request = Request(url)
+    if token:
+        # Registry tarballs may redirect to a different storage origin.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
-        with urlopen(Request(url, headers=headers), timeout=30) as response:
+        with urlopen(request, timeout=30) as response:
             return response.read()
     except HTTPError as error:
         if error.code == 404:

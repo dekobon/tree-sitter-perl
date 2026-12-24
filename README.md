@@ -196,7 +196,9 @@ snippets with their expected trees, including [expressions](test/corpus/expressi
 The [editor queries](queries/) cover highlighting, tags, lexical variables,
 POD injections, folding, and indentation. Use them with the matching parser
 version. Rust and Node expose constants such as `HIGHLIGHTS_QUERY`; Python
-ships the same files as package resources. See [grammar coverage](SPECIFICATION.md).
+ships the same files in `dekobon_tree_sitter_perl.queries`. For example,
+`importlib.resources.files("dekobon_tree_sitter_perl.queries").joinpath("tags.scm")`
+locates the tags query. See [grammar coverage](SPECIFICATION.md).
 
 ## Development
 

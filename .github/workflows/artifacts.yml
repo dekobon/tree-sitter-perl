@@ -115,7 +115,7 @@ jobs:
           bash scripts/consumers.sh rust
           cp "target/package/$base.crate" bundle/
           git archive --prefix="$base/" -o "bundle/$base-c.tar.gz" HEAD \
-            LICENSE README.md Makefile CMakeLists.txt bindings/c src grammar.js tree-sitter.json queries
+            LICENSE README.md Makefile CMakeLists.txt bindings/c src grammar.js tree-sitter.json 'queries/*.scm'
           tar -xzf "bundle/$base-c.tar.gz" -C "$RUNNER_TEMP"
           make -C "$RUNNER_TEMP/$base" install PREFIX="$RUNNER_TEMP/installed"
           cmake -S "$RUNNER_TEMP/$base" -B "$RUNNER_TEMP/cmake"
@@ -137,14 +137,7 @@ jobs:
         run: |
           cp dekobon-tree-sitter-perl.wasm bundle/
           npm pack --pack-destination bundle
-          mkdir "$RUNNER_TEMP/npm-client"
-          cd "$RUNNER_TEMP/npm-client"
-          npm init -y
-          npm install tree-sitter@0.25.1 "$GITHUB_WORKSPACE"/bundle/*.tgz
-          node node_modules/@dekobon/tree-sitter-perl/bindings/node/binding_test.js
-          mv node_modules/@dekobon/tree-sitter-perl/prebuilds "$RUNNER_TEMP/prebuilds"
-          npm rebuild @dekobon/tree-sitter-perl
-          node node_modules/@dekobon/tree-sitter-perl/bindings/node/binding_test.js
+          bash scripts/consumers.sh node "$PWD"/bundle/*.tgz
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: wheels-*

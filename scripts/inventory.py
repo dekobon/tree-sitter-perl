@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tarfile
 import zipfile
+from email.parser import BytesHeaderParser
 from pathlib import Path
 
 from validate import NAME, NPM, check
@@ -54,33 +55,55 @@ def check_wheels(paths, version):
             for arch in archs
             if all(t.startswith(os) and t.endswith("_" + arch) for t in tags)
         ]
-        ((os, arch),) = targets
-        expected.remove((python, os, arch))  # also rejects duplicates
+        check(len(targets) == 1, f"unexpected wheel platform: {path.name}")
+        os, arch = targets[0]
+        target = (python, os, arch)
+        check(target in expected, f"unexpected or duplicate wheel: {path.name}")
+        expected.remove(target)
         with zipfile.ZipFile(path) as wheel:
             names = wheel.namelist()
+            info = f"{MODULE}-{version}.dist-info"
+            headers = BytesHeaderParser()
+            metadata = headers.parsebytes(wheel.read(f"{info}/METADATA"))
             check(
-                all(
-                    n.startswith((MODULE + "/", f"{MODULE}-{version}.dist-info/"))
-                    for n in names
-                ),
+                (metadata["Name"], metadata["Version"]) == (NAME, version),
+                f"wheel identity mismatch: {path.name}",
+            )
+            wheel_info = headers.parsebytes(wheel.read(f"{info}/WHEEL"))
+            check(
+                set(wheel_info.get_all("Tag", []))
+                == {f"{python}-{abi}-{tag}" for tag in tags},
+                f"wheel tag mismatch: {path.name}",
+            )
+            check(
+                all(n.startswith((MODULE + "/", info + "/")) for n in names),
                 path.name,
             )
             check(
                 any(
-                    n.startswith(MODULE + "/_binding.") and n.endswith((".so", ".pyd"))
+                    n.startswith(MODULE + "/_binding.")
+                    and n.endswith(".pyd" if os == "win" else ".so")
                     for n in names
                 ),
                 path.name,
             )
-            for file in QUERIES | {"py.typed", "__init__.py", "__init__.pyi"}:
+            for file in (
+                "py.typed",
+                "__init__.py",
+                "__init__.pyi",
+                "queries/__init__.py",
+            ):
                 check(f"{MODULE}/{file}" in names, file)
+            for query in QUERIES:
+                check(
+                    wheel.read(f"{MODULE}/queries/{query}")
+                    == Path("queries", query).read_bytes(),
+                    f"query drift: {path.name}: {query}",
+                )
     check(not expected, f"missing wheels: {sorted(expected)}")
 
 
-def check_archive(path, prefix, extra):
-    tracked = set(
-        subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
-    )
+def check_archive(path, prefix, extra, tracked):
     generated = (
         {".cargo_vcs_info.json", "Cargo.toml.orig"}
         if path.suffix == ".crate"
@@ -101,6 +124,7 @@ def check_archive(path, prefix, extra):
         }
     with tarfile.open(path) as archive:
         names = set()
+        folded = set()
         for entry in archive:
             if entry.isdir():
                 continue
@@ -109,8 +133,9 @@ def check_archive(path, prefix, extra):
                 name != entry.name and entry.isfile() and ".." not in Path(name).parts,
                 entry.name,
             )
-            check(name.casefold() not in names, f"duplicate file: {name}")
-            names.add(name.casefold())
+            check(name.casefold() not in folded, f"duplicate file: {name}")
+            folded.add(name.casefold())
+            names.add(name)
             check(
                 name in tracked or name in generated,
                 f"untracked archive member: {name}",
@@ -131,9 +156,7 @@ def check_archive(path, prefix, extra):
             "bindings/c/native/namespace.h",
         }
         required.update(f"queries/{query}" for query in QUERIES)
-        missing = {
-            n for n in required | extra if f"{prefix}/{n}" not in archive.getnames()
-        }
+        missing = (required | extra) - names
         check(not missing, f"{path}: missing {missing}")
         if prefix == "package":
             manifest = json.load(archive.extractfile("package/package.json"))
@@ -151,6 +174,9 @@ def check_archive(path, prefix, extra):
 
 
 def inventory(directory, version):
+    tracked = set(
+        subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+    )
     base = f"{NAME}-{version}"
     python = f"{MODULE}-{version}"
     files = {p.name for p in directory.iterdir()}
@@ -172,22 +198,32 @@ def inventory(directory, version):
     check_archive(
         directory / f"{base}.tgz",
         "package",
-        PREBUILDS | {"bindings/node/index.js", "binding.gyp"},
+        PREBUILDS
+        | {
+            "bindings/node/index.js",
+            "bindings/node/bun.js",
+            "bindings/node/node.js",
+            "binding.gyp",
+        },
+        tracked,
     )
     check_archive(
         directory / f"{base}.crate",
         base,
         {"Cargo.lock", "Cargo.toml", "bindings/rust/lib.rs"},
+        tracked,
     )
     check_archive(
         directory / f"{base}-c.tar.gz",
         base,
         {"Makefile", "CMakeLists.txt", "bindings/c/dekobon/tree-sitter-perl.h"},
+        tracked,
     )
     check_archive(
         directory / f"{python}.tar.gz",
         python,
         {"setup.py", "pyproject.toml", f"bindings/python/{MODULE}/binding.c"},
+        tracked,
     )
     check(
         json.loads((directory / "sbom.spdx.json").read_text())["packages"], "empty SBOM"

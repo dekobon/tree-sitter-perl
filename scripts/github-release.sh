@@ -15,7 +15,10 @@ for file in bundle/*; do
   gh release upload "$tag" "$file"
 done
 gh release download "$tag" --dir "$RUNNER_TEMP/downloaded"
-diff -qr bundle "$RUNNER_TEMP/downloaded"
+if ! diff -qr bundle "$RUNNER_TEMP/downloaded"; then
+  echo 'Release assets differ from the verified bundle. See docs/cutting-a-release.md before retrying.' >&2
+  exit 1
+fi
 if jq -e '.isDraft' release.json >/dev/null; then
   gh release edit "$tag" --draft=false
 fi

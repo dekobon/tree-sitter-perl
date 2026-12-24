@@ -60,10 +60,16 @@ jobs:
           export PKG_CONFIG_PATH="$RUNNER_TEMP/runtime/lib/pkgconfig"
           export LD_LIBRARY_PATH="$RUNNER_TEMP/runtime/lib"
           make test-c
-          cc -std=c11 -Isrc -Ibindings/c test/coexist.c src/parser.c src/scanner.c \
-            libdekobon-tree-sitter-perl.a -o "$RUNNER_TEMP/coexist"
-          "$RUNNER_TEMP/coexist"
-          cmake -S . -B "$RUNNER_TEMP/cmake" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/grammar" -DCMAKE_INSTALL_LIBDIR=lib
+          prefix="$RUNNER_TEMP/grammar with spaces"
+          make install PREFIX="$prefix"
+          test "$(PKG_CONFIG_PATH="$prefix/lib/pkgconfig" pkg-config --variable=includedir dekobon-tree-sitter-perl)" = "$prefix/include"
+          make uninstall PREFIX="$prefix"
+          test -z "$(find "$prefix" -type f -print -quit)"
+          cmake -S test/cmake -B "$RUNNER_TEMP/consumer" -DTREE_SITTER_CLI="$PWD/node_modules/.bin/tree-sitter"
+          cmake --build "$RUNNER_TEMP/consumer"
+          "$RUNNER_TEMP/consumer/coexist"
+          cmake -S . -B "$RUNNER_TEMP/cmake" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/grammar" \
+            -DCMAKE_INSTALL_LIBDIR="$RUNNER_TEMP/grammar/lib"
           cmake --build "$RUNNER_TEMP/cmake" --target install
           export PKG_CONFIG_PATH="$RUNNER_TEMP/grammar/lib/pkgconfig:$PKG_CONFIG_PATH"
           export LD_LIBRARY_PATH="$RUNNER_TEMP/grammar/lib:$LD_LIBRARY_PATH"
@@ -101,12 +107,16 @@ jobs:
     strategy:
       matrix:
         python-version: ['3.11', '3.15']
+        install-mode: [regular, editable]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install '.[core]'
+      - if: matrix.install-mode == 'regular'
+        run: python -m pip install '.[core]'
+      - if: matrix.install-mode == 'editable'
+        run: python -m pip install -e '.[core]'
       - run: python bindings/python/tests/test_binding.py
 
   swift:
@@ -149,6 +159,12 @@ jobs:
         path: parser.patch
         if-no-files-found: ignore
     - run: node --test bindings/node/binding_test.js
+    - name: Test packaged Node, esbuild and standalone Bun consumers
+      if: runner.os == 'Linux' && matrix.node-version == '24.x'
+      run: |
+        npm run prebuildify -- --tag-libc glibc
+        npm pack
+        bash scripts/consumers.sh node "$PWD"/*.tgz
     - run: npm run test
     - run: npm run example
       if: runner.os != 'Windows'
