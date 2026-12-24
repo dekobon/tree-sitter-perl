@@ -32,6 +32,8 @@ fn nested_quotes_and_recovery() {
 
 #[test]
 fn edit_autoquoted_keys() {
+    check_replacement("my %h = (foreach => 1);", "foreach", "foreach::test()");
+    check_replacement("my %h = (foreach::test() => 1);", "::test()", "");
     check_replacement("my %h = (for => 1);", "for", "foreach");
     check_replacement("$h{foreach};", "foreach", "for");
     // Appending x turns a keyword into an ordinary key, or a single-letter
@@ -51,18 +53,23 @@ fn edit_autoquoted_keys() {
 
 #[test]
 fn edit_postfix_last_index() {
+    check_replacement("$r->$#*->[0];", "[0]", "@*");
     check_replacement("$r->size; print 1;", "size", "$#*");
     check_replacement("$r->$#*; # real", "$#*", "size");
 }
 
 #[test]
 fn edit_scalar_dereference() {
+    check_replacement(r#"print "${foo}";"#, "foo", "foo()");
     check_replacement("${$_[0]} = 1;", "$_[0]", "$ref");
     check_replacement("${$ref} = 1;", "$ref", "$_[0]");
 }
 
 #[test]
 fn edit_braced_interpolation() {
+    check_replacement(r#"print "${h{key}}";"#, "key", r#"\"key\""#);
+    check_replacement(r#"print "${foo[0]}";"#, "foo[0]", "foo()");
+    check_replacement(r#"print "${foo()}";"#, "foo()", "::foo{key}");
     check_replacement(r#"print "$var1!";"#, "$var1", "${var1}");
     check_replacement("qq{${var1}suffix};", "${var1}", "$var1");
     check_replacement(r#"print "${foo}";"#, "foo", "foo[0]");

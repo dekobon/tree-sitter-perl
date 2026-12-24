@@ -127,3 +127,41 @@ Braced array and hash elements preserve index expressions
       (hash_access_in_interpolation
         (scalar_variable)
         (binary_expression (integer) (integer))))))
+
+=================================================
+Root-qualified subscript and a method call inside interpolation
+=================================================
+
+"${::foo{key}} ${_var[0]} ${var->method()}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation (hash_access_in_interpolation (scalar_variable) (identifier)))
+    (interpolation (array_access_in_interpolation (scalar_variable) (integer)))
+    (interpolation
+      (scalar_dereference
+        (method_invocation (identifier) (arrow_operator) (identifier) (parenthesized_argument))))))
+
+=================================================
+Quoted hash keys inside a double-quoted interpolation
+=================================================
+
+print "${hash{\"key\"}}";
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer))))
