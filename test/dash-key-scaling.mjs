@@ -9,9 +9,9 @@ const sizes = [100, 200, 400];
 const maxGrowth = 9;
 const cases = [
   ...["-and", "-not", "-or", "-foo", "-text", "name", "'-and'"].map(key => ({
-    name: key, source: size => `${key} => `.repeat(size),
+    name: key, source: size => `${key} => `.repeat(size), dash: key.startsWith("-"),
   })),
-  { name: "mixed", source: size => "-and => -text => ".repeat(size / 2) },
+  { name: "mixed", source: size => "-and => -text => ".repeat(size / 2), dash: true },
   { name: "logical and", source: size => "$a and ".repeat(size), logical: true },
 ];
 
@@ -29,17 +29,22 @@ function measure(source) {
 }
 
 const failures = new Set();
-function checkTree(root, source, expectedCommas, malformed, label) {
+function checkTree(root, source, testCase, size, malformed, label) {
   if (root.startIndex !== 0 || root.endIndex !== source.length) {
     failures.add(`${label}: incomplete tree`);
   }
   if (root.hasError !== malformed) failures.add(`${label}: unexpected hasError=${root.hasError}`);
+  const expectedCommas = testCase.logical ? 0 : size;
   const commas = root.descendantsOfType("fat_comma").length;
   if (commas !== expectedCommas) failures.add(`${label}: found ${commas} fat commas, expected ${expectedCommas}`);
+  const keys = root.descendantsOfType("dash_bareword").length;
+  const expectedKeys = testCase.dash ? size : 0;
+  if (keys !== expectedKeys) failures.add(`${label}: found ${keys} dash keys, expected ${expectedKeys}`);
   if (malformed) {
     const errors = root.descendantsOfType("ERROR");
-    if (errors.length !== 1 || errors[0].endIndex !== source.length - 1) {
-      failures.add(`${label}: expected one error ending at the closing parenthesis, found ${errors.length}`);
+    const expected = testCase.logical ? "and )" : ")";
+    if (errors.length !== 1 || errors[0].text !== expected || errors[0].endIndex !== source.length - 1) {
+      failures.add(`${label}: expected one error confined to the final ${JSON.stringify(expected)}`);
     }
   }
 }
@@ -51,7 +56,7 @@ for (const testCase of cases) {
       const times = sizes.map(size => {
         const source = "$x = " + testCase.source(size) + (malformed ? ");" : "1;");
         const { nanos, tree } = measure(source);
-        checkTree(tree.rootNode, source, testCase.logical ? 0 : size, malformed, `${label}, ${size}`);
+        checkTree(tree.rootNode, source, testCase, size, malformed, `${label}, ${size}`);
         return nanos;
       });
       const growth = times[2] / times[0];
