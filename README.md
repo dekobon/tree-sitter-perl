@@ -48,6 +48,13 @@ ln -sf ../.local/bin/tree-sitter node_modules/.bin/tree-sitter
 npm test
 ```
 
+Run `npm run test:scaling` after `npm ci` to check full-parse scaling for
+repeated dash-prefixed keys. The check compares median times at 100, 200, and
+400 keys with ordinary keys, quoted keys, and logical `and` as controls.
+It checks that the parser retains every dash key and fat comma and confines
+errors to malformed endings. A 400/100 growth ratio over 9 is retried once to tolerate
+noise. Run on an otherwise idle machine for the most reliable results.
+
 The [example](examples/heredoc.pl) starts with two heredocs in one call:
 
 ```perl

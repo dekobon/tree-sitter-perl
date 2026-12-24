@@ -21,6 +21,7 @@
     "generate": "tree-sitter generate",
     "lint": "eslint grammar.js bindings/node/*.js test/*.mjs",
     "test": "tree-sitter test",
+    "test:scaling": "node test/dash-key-scaling.mjs",
     "example": "tree-sitter parse examples/* --quiet --stat",
     "prebuildify": "prebuildify --napi --strip --name tree-sitter-perl"
   },
