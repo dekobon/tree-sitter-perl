@@ -7535,6 +7535,15 @@
         {
           "type": "ALIAS",
           "content": {
+            "type": "SYMBOL",
+            "name": "_qq_delimiter_variable"
+          },
+          "named": true,
+          "value": "special_scalar_variable"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
             "type": "PATTERN",
             "value": "\\$\\{(?:[a-zA-Z_]\\w*)?(?:(?:::|')[a-zA-Z_]\\w*)+\\}"
           },
@@ -11286,6 +11295,10 @@
     {
       "type": "SYMBOL",
       "name": "_dash_bareword_in_subscript"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_qq_delimiter_variable"
     }
   ],
   "inline": [

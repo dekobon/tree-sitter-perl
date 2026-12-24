@@ -10,6 +10,14 @@ my $text = "hello";
 hello();
 # <- function.call
 
+print "{ $x }", qq{ { $x } }, qq!{ $x }!;
+#        ^ variable
+#                     ^ variable
+#                                  ^ variable
+#                   ^ string
+print q{ { $x } };
+#          ^ !variable
+
 my %h = (and => 1, -x => 2, for => 3, foreach => 4);
 #         ^ string
 #                   ^ string

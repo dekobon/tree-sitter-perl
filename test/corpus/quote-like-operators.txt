@@ -265,6 +265,160 @@ print 1;
 )
 
 =================================================
+qq {} - interpolation inside nested delimiters matches double quotes
+=================================================
+
+print "{ $x }", qq{ { $x } }, qq!{ $x }!;
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments
+      (string_double_quoted (interpolation (scalar_variable)))
+      (normal_comma)
+      (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+      (normal_comma)
+      (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+qq and qx - interpolation inside each paired delimiter
+=================================================
+
+qq(a ($x) b);
+qq<a <<$x>> b>;
+qq[a [b [$x]] c];
+qx{ls {$dir}};
+print 1;
+
+---
+
+(source_file
+  (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+  (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+  (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+  (command_qx_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+qq {} - siblings and escaped delimiters around interpolation
+=================================================
+
+qq{a {b} {$x} \{ $y {\\} $z};
+print 1;
+
+---
+
+(source_file
+  (string_qq_quoted
+    (start_delimiter)
+    (interpolation (scalar_variable))
+    (interpolation (scalar_variable))
+    (interpolation (scalar_variable))
+    (end_delimiter))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+qq {} - braces after an interpolated variable keep the depth balanced
+=================================================
+
+qq{ {$h{k}} $y } . "}";
+print 1;
+
+---
+
+(source_file
+  (binary_expression
+    (string_qq_quoted
+      (start_delimiter)
+      (interpolation (scalar_variable))
+      (interpolation (scalar_variable))
+      (end_delimiter))
+    (string_double_quoted))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+q {} - nested delimiters do not interpolate
+=================================================
+
+q{ { $x } };
+print 1;
+
+---
+
+(source_file
+  (string_q_quoted (start_delimiter) (end_delimiter))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+qq !! - an unpaired delimiter closes the string inside a brace
+=================================================
+
+qq!{ $x !;
+print 1;
+
+---
+
+(source_file
+  (string_qq_quoted (start_delimiter) (interpolation (scalar_variable)) (end_delimiter))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer)))
+)
+
+=================================================
+qq and qx count delimiters that are also punctuation variables
+=================================================
+
+qq( a (x $) z );
+qq[ a [x $] z ];
+qq< a <x $> z >;
+qq{ a {x $} z };
+qx( a $( x ) z );
+print 1;
+
+---
+
+(source_file
+  (string_qq_quoted (start_delimiter) (interpolation (special_scalar_variable)) (end_delimiter))
+  (string_qq_quoted (start_delimiter) (interpolation (special_scalar_variable)) (end_delimiter))
+  (string_qq_quoted (start_delimiter) (interpolation (special_scalar_variable)) (end_delimiter))
+  (string_qq_quoted (start_delimiter) (interpolation (special_scalar_variable)) (end_delimiter))
+  (command_qx_quoted (start_delimiter) (interpolation (special_scalar_variable)) (end_delimiter))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments (integer))))
+
+=================================================
+qq {} - unfinished nested group around interpolation
+=================================================
+
+qq{a {$x}
+
+---
+
+(source_file
+  (ERROR (start_delimiter) (interpolation (scalar_variable))))
+
+=================================================
 qq {} - unfinished nested group
 =================================================
 

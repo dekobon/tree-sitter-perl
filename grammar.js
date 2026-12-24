@@ -108,6 +108,7 @@ export default grammar({
     $._keyword_before_comma,
     $._dash_bareword_before_comma,
     $._dash_bareword_in_subscript,
+    $._qq_delimiter_variable,
   ],
   
   extras: $ => [
@@ -1531,6 +1532,7 @@ export default grammar({
     // escape_character: $ => '\\[.]+',
 
     interpolation: $ => choice(
+      alias($._qq_delimiter_variable, $.special_scalar_variable),
       // Keep qualified and special names distinct from expressions like ${$ref}.
       alias(/\$\{(?:[a-zA-Z_]\w*)?(?:(?:::|')[a-zA-Z_]\w*)+\}/, $.scalar_variable),
       alias(/\$\{(?:\^[A-Z_][A-Z_0-9]*|[0-9]+|[!"#$%&'()*+,.\/:;<=>?@\]\[\\_`|~-])\}/, $.special_scalar_variable),

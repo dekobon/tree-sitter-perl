@@ -70,6 +70,37 @@ fn edit_braced_interpolation() {
 }
 
 #[test]
+fn edit_nested_interpolation() {
+    check_replacement("qq( (x $) z ); print 1;", "$)", "$y)");
+    check_replacement("qq[ a [x $y] z ];", "$y]", "$]");
+    let source = "print qq{before {inner $x} after}; print 1;";
+    check_edit(source, "$x");
+    check_replacement(source, "{inner $x}", "inner $x");
+    check_replacement(source, "$x", "{${name}}");
+    check_replacement(source, "{inner $x}", "{literal}");
+}
+
+#[test]
+fn deeply_nested_interpolation() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let prefix = format!("print qq{}$x", "{".repeat(100_000));
+    let source = format!("{}{}; 1;", prefix, "}".repeat(100_000));
+    let tree = parser.parse(&source, None).unwrap();
+    let root = tree.root_node();
+    assert!(!root.has_error());
+    assert_eq!(root.named_child(1).unwrap().kind(), "integer");
+    let start = prefix.len() - 2;
+    let var = root
+        .named_descendant_for_byte_range(start, start + 2)
+        .unwrap();
+    assert_eq!(var.kind(), "scalar_variable");
+    assert!(parser.parse(&prefix, None).unwrap().root_node().has_error());
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

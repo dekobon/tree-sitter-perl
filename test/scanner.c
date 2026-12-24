@@ -39,9 +39,136 @@ static void test_scalar_digits(Scanner *scanner) {
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "") == -1);
 }
 
+// Scan one token and return the unread input, which starts at the lookahead.
+static const char *scan_text(Scanner *scanner, enum TokenType expected, const char *text, int *symbol) {
+  bool valid[EXTERNAL_TOKEN_COUNT] = {0};
+  valid[expected] = true;
+  Input input = {.lexer = {.advance = next_char, .mark_end = mark}, .next = text};
+  next_char(&input.lexer, false);
+  *symbol = scan(scanner, &input.lexer, valid) ? (int)input.lexer.result_symbol : -1;
+  return input.next - (input.lexer.lookahead != 0);
+}
+
+static void round_trip(const Scanner *scanner, Scanner *restored) {
+  char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  deserialize(restored, state, serialize(scanner, state));
+  assert(restored->start_delimiter_char == scanner->start_delimiter_char);
+  assert(restored->end_delimiter_char == scanner->end_delimiter_char);
+  assert(restored->is_delimiter_enclosing == scanner->is_delimiter_enclosing);
+  assert(restored->depth == scanner->depth);
+  assert(restored->pending_size == scanner->pending_size);
+  assert(memcmp(restored->pending, scanner->pending, scanner->pending_size) == 0);
+}
+
+static void test_qq_nesting(void) {
+  Scanner scanner = {0}, restored = {0};
+  char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  int symbol;
+
+  // qq{ { $x } }: the open group survives the interpolation in the snapshot.
+  assert(token(&scanner, START_DELIMITER, "{") == START_DELIMITER);
+  const char *rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, " { $x } }", &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, "$x } }") == 0);
+  assert(scanner.depth == 1);
+  assert(serialize(&scanner, state) == SNAPSHOT_HEADER);
+  uint32_t depth;
+  memcpy(&depth, state, sizeof(depth));
+  assert(depth == 1 && state[4] == 4 << OPENER_SHIFT);
+  round_trip(&scanner, &restored);
+  rest = scan_text(&restored, STRING_QQ_QUOTED_CONTENT, " } }", &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, "}") == 0);
+  assert(restored.depth == 0);
+  assert(token(&restored, STRING_QQ_QUOTED_CONTENT, "}") == END_DELIMITER);
+  assert(serialize(&restored, state) == 0);
+
+  // Siblings close their own groups; escaped delimiters do not count.
+  assert(token(&scanner, START_DELIMITER, "(") == START_DELIMITER);
+  rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, "a (b) (c) d) e", &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, ") e") == 0);
+  rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, ") e", &symbol);
+  assert(symbol == END_DELIMITER && scanner.depth == 0);
+  assert(token(&scanner, START_DELIMITER, "[") == START_DELIMITER);
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "\\[") == STRING_QQ_QUOTED_CONTENT);
+  assert(scanner.depth == 0);
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "]") == END_DELIMITER);
+
+  // An unpaired delimiter ends the string even after a brace.
+  assert(token(&scanner, START_DELIMITER, "!") == START_DELIMITER);
+  rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, "{ x! }", &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, "! }") == 0);
+  assert(scanner.depth == 0);
+  assert(serialize(&scanner, state) == SNAPSHOT_HEADER && state[4] == 0);
+  int32_t opener;
+  memcpy(&opener, state, sizeof(opener));
+  assert(opener == '!');
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "!") == END_DELIMITER);
+
+  // An unfinished group stops at the end of input.
+  assert(token(&scanner, START_DELIMITER, "<") == START_DELIMITER);
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "a <b") == STRING_QQ_QUOTED_CONTENT);
+  assert(scanner.depth == 1);
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "") == -1);
+  round_trip(&scanner, &restored);
+  assert(restored.start_delimiter_char == '<' && restored.end_delimiter_char == '>');
+
+  // Unpaired delimiters, including Unicode ones, keep the full code point.
+  deserialize(&scanner, NULL, 0);
+  scanner.start_delimiter_char = 0x1F42A;
+  set_end_delimiter(&scanner, scanner.start_delimiter_char);
+  assert(serialize(&scanner, state) == SNAPSHOT_HEADER && state[4] == 0);
+  round_trip(&scanner, &restored);
+  assert(restored.end_delimiter_char == 0x1F42A && !restored.is_delimiter_enclosing);
+
+  // Other operators keep a paired opener and the separator state.
+  deserialize(&scanner, NULL, 0);
+  assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "{") == START_DELIMITER_SEARCH_REPLACE);
+  assert(token(&scanner, SEARCH_REPLACE_CONTENT, "} {") == SEPARATOR_DELIMITER_SEARCH_REPLACE);
+  round_trip(&scanner, &restored);
+  assert(restored.is_separator_delimiter_parsed && restored.depth == 0);
+  assert(token(&restored, SEARCH_REPLACE_CONTENT, "}") == END_DELIMITER_SEARCH_REPLACE);
+  assert(serialize(&restored, state) == 0);
+
+  // Reject an opener tag outside the table.
+  const char bad_tag[] = {1, 0, 0, 0, (PAIRED_OPENER_COUNT + 1) << OPENER_SHIFT};
+  deserialize(&restored, bad_tag, sizeof(bad_tag));
+  assert(restored.start_delimiter_char == 0 && restored.depth == 0);
+
+  // A deep group keeps its depth across snapshots and takes one token per run.
+  enum { DEEP = 100000 };
+  char *deep = malloc(DEEP + 4);
+  assert(deep);
+  memset(deep, '{', DEEP);
+  strcpy(deep + DEEP, "$x");
+  deserialize(&scanner, NULL, 0);
+  assert(token(&scanner, START_DELIMITER, "{") == START_DELIMITER);
+  rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, deep, &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, "$x") == 0);
+  assert(scanner.depth == DEEP);
+  round_trip(&scanner, &restored);
+  memset(deep, '}', DEEP + 1);
+  deep[DEEP + 1] = '\0';
+  rest = scan_text(&restored, STRING_QQ_QUOTED_CONTENT, deep, &symbol);
+  assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, "}") == 0);
+  assert(token(&restored, STRING_QQ_QUOTED_CONTENT, "}") == END_DELIMITER);
+  free(deep);
+
+  // The depth does not reduce the heredoc capacity.
+  deserialize(&scanner, NULL, 0);
+  char name[sizeof(state) - SNAPSHOT_HEADER - HEREDOC_HEADER + 1];
+  memset(name, 'X', sizeof(name) - 1);
+  name[sizeof(name) - 1] = '\0';
+  assert(token(&scanner, HEREDOC_START_IDENTIFIER, name) == HEREDOC_START_IDENTIFIER);
+  assert(token(&scanner, START_DELIMITER, "{") == START_DELIMITER);
+  assert(token(&scanner, STRING_QQ_QUOTED_CONTENT, "{{{") == STRING_QQ_QUOTED_CONTENT);
+  assert(serialize(&scanner, state) == sizeof(state));
+  round_trip(&scanner, &restored);
+  assert(restored.depth == 3);
+}
+
 int main(void) {
   Scanner scanner = {0}, restored = {0};
   test_scalar_digits(&scanner);
+  test_qq_nesting();
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);
   unsigned length = serialize(&scanner, state);
