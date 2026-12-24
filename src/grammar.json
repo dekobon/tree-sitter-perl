@@ -4204,7 +4204,7 @@
     },
     "_relational_expression": {
       "type": "PREC_LEFT",
-      "value": 73,
+      "value": 72,
       "content": {
         "type": "SEQ",
         "members": [
@@ -4219,50 +4219,54 @@
           {
             "type": "REPEAT1",
             "content": {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "<"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": ">"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "<="
-                    },
-                    {
-                      "type": "STRING",
-                      "value": ">="
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "lt"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "gt"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "le"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "ge"
-                    }
-                  ]
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "_expression"
-                }
-              ]
+              "type": "PREC_RIGHT",
+              "value": 72,
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "<"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": ">"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "<="
+                      },
+                      {
+                        "type": "STRING",
+                        "value": ">="
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "lt"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "gt"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "le"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "ge"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                ]
+              }
             }
           }
         ]
@@ -4270,7 +4274,7 @@
     },
     "_equality_expression": {
       "type": "PREC_LEFT",
-      "value": 72,
+      "value": 71,
       "content": {
         "type": "CHOICE",
         "members": [
@@ -4288,34 +4292,38 @@
               {
                 "type": "REPEAT1",
                 "content": {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "CHOICE",
-                      "members": [
-                        {
-                          "type": "STRING",
-                          "value": "=="
-                        },
-                        {
-                          "type": "STRING",
-                          "value": "!="
-                        },
-                        {
-                          "type": "STRING",
-                          "value": "eq"
-                        },
-                        {
-                          "type": "STRING",
-                          "value": "ne"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "_expression"
-                    }
-                  ]
+                  "type": "PREC_RIGHT",
+                  "value": 71,
+                  "content": {
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "=="
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "!="
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "eq"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "ne"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "_expression"
+                      }
+                    ]
+                  }
                 }
               }
             ]
@@ -4412,7 +4420,7 @@
     },
     "_class_instance_exp": {
       "type": "PREC",
-      "value": 71,
+      "value": 73,
       "content": {
         "type": "SEQ",
         "members": [

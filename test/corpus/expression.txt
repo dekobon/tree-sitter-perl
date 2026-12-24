@@ -681,3 +681,166 @@ my $line = <$fh>;
   (binary_expression (variable_declaration (scope) (scalar_variable)) (standard_input)) 
   (binary_expression (variable_declaration (scope) (scalar_variable)) (standard_input_to_variable (scalar_variable))) 
 )
+
+=================================================
+comparison before lower-precedence operators
+=================================================
+
+my $m = $a > $b ? $a : $b;
+if ($a > $b && $c) { }
+my $n = $x > 0 && $y > 0 ? 1 : 2;
+$a < $b || $c;
+$a <= $b // $c;
+$a >= $b & $c;
+$a lt $b and $c;
+$a gt $b or $c;
+$a le $b xor $c;
+$a ge $b ? 1 : 2;
+$a == $b && $c;
+$a != $b | $c;
+$a eq $b ^ $c;
+$a ne $b ? 1 : 2;
+$a < $b .. $c;
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration (scope) (scalar_variable))
+    (ternary_expression
+      (binary_expression (scalar_variable) (scalar_variable))
+      (scalar_variable)
+      (scalar_variable)))
+  (if_statement
+    (array
+      (binary_expression
+        (binary_expression (scalar_variable) (scalar_variable))
+        (scalar_variable)))
+    (block))
+  (binary_expression
+    (variable_declaration (scope) (scalar_variable))
+    (ternary_expression
+      (binary_expression
+        (binary_expression (scalar_variable) (integer))
+        (binary_expression (scalar_variable) (integer)))
+      (integer)
+      (integer)))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (unary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (ternary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (integer)
+    (integer))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (ternary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (integer)
+    (integer))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable)))
+
+=================================================
+comparison chains, grouping and isa
+=================================================
+
+$a < $b <= $c ? 1 : 2;
+$a == $b != $c && $d;
+$a < $b == $c;
+$a == $b < $c;
+$a < $b + $c;
+$a <=> $b ? 1 : 2;
+$a cmp $b || $c;
+$a ~~ $b && $c;
+$a > ($b ? 1 : 2);
+$a == ($b && $c);
+$a == $b isa Foo;
+$a <=> $b isa Foo;
+$x isa Foo == 1;
+$n == 0 || $x isa Foo;
+
+---
+
+(source_file
+  (ternary_expression
+    (binary_expression
+      (scalar_variable)
+      (binary_expression (scalar_variable) (scalar_variable)))
+    (integer)
+    (integer))
+  (binary_expression
+    (binary_expression
+      (scalar_variable)
+      (binary_expression (scalar_variable) (scalar_variable)))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (scalar_variable)
+    (binary_expression (scalar_variable) (scalar_variable)))
+  (binary_expression
+    (scalar_variable)
+    (binary_expression (scalar_variable) (scalar_variable)))
+  (ternary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (integer)
+    (integer))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (binary_expression (scalar_variable) (scalar_variable))
+    (scalar_variable))
+  (binary_expression
+    (scalar_variable)
+    (array
+      (ternary_expression (scalar_variable) (integer) (integer))))
+  (binary_expression
+    (scalar_variable)
+    (array
+      (binary_expression (scalar_variable) (scalar_variable))))
+  (binary_expression
+    (scalar_variable)
+    (binary_expression
+      (scalar_variable)
+      (call_expression_with_bareword (identifier))))
+  (binary_expression
+    (scalar_variable)
+    (binary_expression
+      (scalar_variable)
+      (call_expression_with_bareword (identifier))))
+  (binary_expression
+    (binary_expression
+      (scalar_variable)
+      (call_expression_with_bareword (identifier)))
+    (integer))
+  (binary_expression
+    (binary_expression (scalar_variable) (integer))
+    (binary_expression
+      (scalar_variable)
+      (call_expression_with_bareword (identifier)))))

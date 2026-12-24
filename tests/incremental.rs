@@ -41,14 +41,86 @@ fn edit_substitution_replacement() {
     check_edit("$y =~ s{a}{b}g;\n$z = 2;\n", "b");
 }
 
+#[test]
+fn edit_comparison_operands() {
+    let source = "my $m = $a > $b ? $a : $b;\nif ($a eq $b && $c) { }\n";
+    check_edit(source, "$a > $b");
+    check_edit(source, "$a eq $b");
+    check_replacement(source, "$b ? $a : $b", "($b ? $a : $b)");
+    check_replacement("$a eq ($b && $c);", "($b && $c)", "$b && $c");
+}
+
+#[test]
+fn long_comparison_chains() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for op in ["<", "=="] {
+        let source = format!("{}$z ? 1 : 2;", format!("$a {op} ").repeat(4096));
+        let tree = parser.parse(&source, None).unwrap();
+        assert!(!tree.root_node().has_error());
+        let ternary = tree.root_node().named_child(0).unwrap();
+        assert_eq!(ternary.kind(), "ternary_expression");
+        let mut rhs = ternary.child_by_field_name("condition").unwrap();
+        for _ in 0..4096 {
+            assert_eq!(rhs.kind(), "binary_expression");
+            assert_eq!(rhs.named_child(0).unwrap().kind(), "scalar_variable");
+            rhs = rhs.named_child(1).unwrap();
+        }
+        assert_eq!(rhs.kind(), "scalar_variable");
+    }
+}
+
+#[test]
+fn long_logical_chains_of_comparisons() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let chain = |op: &str| {
+        (0..4096)
+            .map(|i| format!("$v{} {} $w{}", i, op, i))
+            .collect::<Vec<_>>()
+            .join(" && ")
+    };
+    let source = format!(
+        "$r = {} ? 1 : 2;\n$s = {} || $z;\n",
+        chain("<"),
+        chain("=="),
+    );
+    let started = std::time::Instant::now();
+    let tree = parser.parse(&source, None).unwrap();
+    let root = tree.root_node();
+    assert!(!root.has_error());
+    // Allow slow debug builds while catching runaway parses of long expressions.
+    assert!(
+        started.elapsed().as_secs() < 10,
+        "comparison chain regression"
+    );
+    let value = |row| root.named_child(row).unwrap().named_child(1).unwrap();
+    assert_eq!(value(0).kind(), "ternary_expression");
+    let or = value(1);
+    assert_eq!(or.kind(), "binary_expression");
+    assert_eq!(or.named_child(1).unwrap().kind(), "scalar_variable");
+}
+
 fn check_edit(source: &str, before_edit: &str) {
+    let offset = source.find(before_edit).unwrap() + before_edit.len();
+    check_single_line_edit(source, offset, 0, "x");
+}
+
+fn check_replacement(source: &str, old: &str, new: &str) {
+    check_single_line_edit(source, source.find(old).unwrap(), old.len(), new);
+}
+
+fn check_single_line_edit(source: &str, offset: usize, removed: usize, inserted: &str) {
     let mut parser = Parser::new();
     parser
         .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
         .unwrap();
     let mut old = parser.parse(source, None).unwrap();
     assert!(!old.root_node().has_error(), "{}", source);
-    let offset = source.find(before_edit).unwrap() + before_edit.len();
     let prefix = &source[..offset];
     let point = Point::new(
         prefix.matches('\n').count(),
@@ -56,14 +128,14 @@ fn check_edit(source: &str, before_edit: &str) {
     );
     old.edit(&InputEdit {
         start_byte: offset,
-        old_end_byte: offset,
-        new_end_byte: offset + 1,
+        old_end_byte: offset + removed,
+        new_end_byte: offset + inserted.len(),
         start_position: point,
-        old_end_position: point,
-        new_end_position: Point::new(point.row, point.column + 1),
+        old_end_position: Point::new(point.row, point.column + removed),
+        new_end_position: Point::new(point.row, point.column + inserted.len()),
     });
     let mut edited = source.to_owned();
-    edited.insert(offset, 'x');
+    edited.replace_range(offset..offset + removed, inserted);
     let incremental = parser.parse(&edited, Some(&old)).unwrap();
     let fresh = parser.parse(&edited, None).unwrap();
     assert!(!fresh.root_node().has_error());

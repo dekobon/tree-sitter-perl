@@ -13,3 +13,6 @@
 - Support `require` expressions, preserve queued heredocs across edits,
   distinguish completed heredocs from shifts, and scan nested delimiters
   iteratively. Thanks to the upstream maintainers and contributors.
+- Parse comparisons before lower-precedence operators, so `$a > $b ? 1 : 2`
+  is `($a > $b) ? 1 : 2`. `isa` now binds tighter than comparisons
+  ([#2](https://github.com/dekobon/tree-sitter-perl/issues/2)).
