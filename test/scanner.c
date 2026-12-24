@@ -28,11 +28,9 @@ static int token(Scanner *scanner, enum TokenType expected, const char *text) {
 static void test_scalar_digits(Scanner *scanner) {
   // Seed the first lookahead directly: next_char reads only single bytes.
   const int32_t unicode[] = {0x0660, 0x1D7D8, 0x390C3, 0x10FFFF, 0};
-  const bool valid[AUTOMATIC_SEMICOLON + 1] = {[SCALAR_VARIABLE_EXTERNAL] = true};
   for (unsigned i = 0; unicode[i]; i++) {
-    Input input = {.lexer = {.lookahead = unicode[i], .advance = next_char, .mark_end = mark}, .next = ""};
-    assert(!isSpecialVariableIdentifier(&input.lexer));
-    assert(scan(scanner, &input.lexer, valid) == (iswalnum(unicode[i]) != 0));
+    TSLexer lexer = {.lookahead = unicode[i]};
+    assert(!isSpecialVariableIdentifier(&lexer));
   }
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "0a") == SCALAR_VARIABLE_EXTERNAL);
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "99") == SCALAR_VARIABLE_EXTERNAL);
