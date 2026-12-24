@@ -7330,15 +7330,11 @@
           "named": true
         },
         {
-          "type": "escape_sequence",
-          "named": true
-        },
-        {
-          "type": "interpolation",
-          "named": true
-        },
-        {
           "type": "regex_option",
+          "named": true
+        },
+        {
+          "type": "regex_pattern_content",
           "named": true
         },
         {
@@ -7356,7 +7352,21 @@
   {
     "type": "regex_pattern_content",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "escape_sequence",
+          "named": true
+        },
+        {
+          "type": "interpolation",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "regex_pattern_qr",
@@ -7371,15 +7381,11 @@
           "named": true
         },
         {
-          "type": "escape_sequence",
-          "named": true
-        },
-        {
-          "type": "interpolation",
-          "named": true
-        },
-        {
           "type": "regex_option",
+          "named": true
+        },
+        {
+          "type": "regex_pattern_content",
           "named": true
         },
         {
@@ -8970,6 +8976,10 @@
         },
         {
           "type": "interpolation",
+          "named": true
+        },
+        {
+          "type": "regex_pattern_content",
           "named": true
         },
         {

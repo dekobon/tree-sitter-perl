@@ -1459,7 +1459,7 @@ export default grammar({
       'm',
       // /'.*'/, // don't interpolate for a single quote. TODO: not working
       alias($._start_delimiter_regex, $.start_delimiter),
-      repeat(choice($._regex_pattern, $.interpolation, $.escape_sequence)),
+      optional(alias($._regex_pattern_body, $.regex_pattern_content)),
       alias($._end_delimiter_regex, $.end_delimiter),
       optional($.regex_option),
     )),
@@ -1476,7 +1476,7 @@ export default grammar({
       'qr',
       // /'.*'/, // don't interpolate for a single quote. TODO: not working
       alias($._start_delimiter_regex, $.start_delimiter),
-      repeat(choice($._regex_pattern, $.interpolation, $.escape_sequence)),
+      optional(alias($._regex_pattern_body, $.regex_pattern_content)),
       alias($._end_delimiter_regex, $.end_delimiter),
       optional($.regex_option),
     )),
@@ -1484,7 +1484,7 @@ export default grammar({
     substitution_pattern_s: $ => prec(PRECEDENCE.TERM, seq(
       's',
       alias($._start_delimiter_search_replace, $.start_delimiter),
-      repeat(choice($._search_replace_content, $.interpolation, $.escape_sequence)),
+      optional(alias($._search_replace_pattern_body, $.regex_pattern_content)),
       alias($._separator_delimiter_search_replace, $.separator_delimiter),
       repeat(choice($._search_replace_content, $.interpolation, $.escape_sequence)),
       alias($._end_delimiter_search_replace, $.end_delimiter),
@@ -1501,6 +1501,10 @@ export default grammar({
       alias($._end_delimiter_transliteration, $.end_delimiter),
       field('regex_option', optional($.regex_option_for_transliteration)),
     )),
+
+    // Pattern side of m, qr and s: wrapped in regex_pattern_content so it highlights like a bare /./.
+    _regex_pattern_body: $ => repeat1(choice($._regex_pattern, $.interpolation, $.escape_sequence)),
+    _search_replace_pattern_body: $ => repeat1(choice($._search_replace_content, $.interpolation, $.escape_sequence)),
 
     // shamelessly copied from the tree-sitter-javascript
     regex_pattern_content: $ => prec.dynamic(PRECEDENCE.TERM, repeat1(
