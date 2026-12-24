@@ -7,10 +7,42 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 env:
   VERSION: ${{ inputs.version }}
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=release-bundle" > artifacts.json
+          jq -er '
+            if .total_count == 0 then "reuse=false"
+            elif .total_count == 1 and .artifacts[0].expired == false then "reuse=true"
+            else error("Expired or ambiguous release bundle") end
+          ' artifacts.json >> "$GITHUB_OUTPUT"
+
+  restore:
+    needs: select
+    if: needs.select.outputs.reuse == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/bundle
+      - name: Recheck the original inventory without rebuilding
+        run: |
+          mv bundle/SHA256SUMS original-checksums
+          python3 scripts/inventory.py bundle "$VERSION"
+          cmp original-checksums bundle/SHA256SUMS
+
   prebuild:
+    needs: select
+    if: needs.select.outputs.reuse == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -36,10 +68,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: native-${{ matrix.os }}
+          overwrite: true
           path: prebuilds/
           if-no-files-found: error
 
   wheels:
+    needs: select
+    if: needs.select.outputs.reuse == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -54,6 +89,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: wheels-${{ matrix.os }}
+          overwrite: true
           path: wheelhouse/*.whl
           if-no-files-found: error
 

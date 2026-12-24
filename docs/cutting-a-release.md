@@ -75,8 +75,10 @@ platforms need a compiler. The SBOM describes the staged package inventory.
 
 ## Recover a failed run
 
-- Use **Re-run failed jobs** on the original tag push. Preserve the original
-  bundle. Rebuilding can change binary digests. Manual dispatch never publishes.
+- Prefer **Re-run failed jobs** on the original tag push. A full rerun looks
+  up the same run's `release-bundle` and rechecks its inventory instead of
+  rebuilding published bytes. Preserve the bundle: a new run has a different
+  ID and cannot recover it. Manual dispatch never publishes.
 - For an authorization failure, check owner, workflow filename, environment
   and registry permissions. For a registry outage or stale index, wait for
   propagation before retrying. Existing bytes must match. Only absent files

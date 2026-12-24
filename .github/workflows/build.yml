@@ -23,6 +23,7 @@ jobs:
       - run: |
           python3 scripts/validate.py
           python3 -m unittest discover -s scripts
+          bash test/release-recovery.sh
           test -z "$(gofmt -l bindings/go)"
       - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:

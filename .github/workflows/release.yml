@@ -57,6 +57,9 @@ jobs:
 
   artifacts:
     needs: [validate, checks, tagged-clients]
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/artifacts.yml
     with:
       version: ${{ needs.validate.outputs.version }}
@@ -68,6 +71,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      actions: read
       id-token: write
       attestations: write
       artifact-metadata: write
@@ -86,6 +90,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      actions: read
       id-token: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -110,6 +115,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      actions: read
       packages: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -139,6 +145,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      actions: read
       id-token: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -172,6 +179,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      actions: read
       id-token: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -194,6 +202,7 @@ jobs:
     environment: release
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
