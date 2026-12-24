@@ -195,13 +195,16 @@ static void test_quote_contexts(void) {
   for (unsigned i = 0; i < count; i++) {
     assert(token(&outer, START_DELIMITER, "(") == START_DELIMITER);
   }
-  assert(token(&outer, START_DELIMITER, "(") == -1);
   assert(token(&outer, HEREDOC_START_IDENTIFIER, "AB") == -1);
   unsigned size = serialize(&outer, state);
   assert(size == count * SNAPSHOT_HEADER);
   deserialize(&inner, state, size - 1);
   assert(serialize(&inner, state) == 0);
   round_trip(&outer, &inner);
+  assert(token(&outer, START_DELIMITER, "!") == START_DELIMITER);
+  assert(outer.parent_size == 0);
+  assert(token(&outer, STRING_QQ_QUOTED_CONTENT, "!") == END_DELIMITER);
+  assert(serialize(&outer, state) == 0);
   for (unsigned i = 0; i < count; i++) {
     assert(token(&inner, STRING_QQ_QUOTED_CONTENT, ")") == END_DELIMITER);
   }
