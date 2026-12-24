@@ -56,6 +56,28 @@ fn long_comparison_chains() {
     parser
         .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
         .unwrap();
+    for op in ["<", "=="] {
+        let source = format!("{}$z ? 1 : 2;", format!("$a {op} ").repeat(4096));
+        let tree = parser.parse(&source, None).unwrap();
+        assert!(!tree.root_node().has_error());
+        let ternary = tree.root_node().named_child(0).unwrap();
+        assert_eq!(ternary.kind(), "ternary_expression");
+        let mut rhs = ternary.child_by_field_name("condition").unwrap();
+        for _ in 0..4096 {
+            assert_eq!(rhs.kind(), "binary_expression");
+            assert_eq!(rhs.named_child(0).unwrap().kind(), "scalar_variable");
+            rhs = rhs.named_child(1).unwrap();
+        }
+        assert_eq!(rhs.kind(), "scalar_variable");
+    }
+}
+
+#[test]
+fn long_logical_chains_of_comparisons() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
     let chain = |op: &str| {
         (0..4096)
             .map(|i| format!("$v{} {} $w{}", i, op, i))
