@@ -1720,13 +1720,17 @@ export default grammar({
         with_or_without_curly_brackets($.scalar_variable),
       ),
     )),
-    length_expression: $ => prec.right(PRECEDENCE.TERM, seq(
-      '$#',
-      choice(
+    length_expression: $ => choice(
+      prec.right(PRECEDENCE.TERM, seq('$#', choice(
         with_curly_brackets($._expression),
         with_or_without_curly_brackets($.identifier),
-      ),      
-    )),
+      ))),
+      prec.left(PRECEDENCE.ARROW_OPERATOR, seq(
+        field('array_reference', getLValueRules($)), $.arrow_operator, $.array_last_index,
+      )),
+    ),
+
+    array_last_index: $ => token('$#*'),
 
     array_dereference: $ => prec.right(PRECEDENCE.TERM, seq(
       '@',

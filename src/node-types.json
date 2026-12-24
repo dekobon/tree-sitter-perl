@@ -5933,9 +5933,104 @@
   {
     "type": "length_expression",
     "named": true,
-    "fields": {},
+    "fields": {
+      "array_reference": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "anonymous_function",
+            "named": true
+          },
+          {
+            "type": "array",
+            "named": true
+          },
+          {
+            "type": "array_access_variable",
+            "named": true
+          },
+          {
+            "type": "array_ref",
+            "named": true
+          },
+          {
+            "type": "array_variable",
+            "named": true
+          },
+          {
+            "type": "call_expression_recursive",
+            "named": true
+          },
+          {
+            "type": "call_expression_with_args_with_brackets",
+            "named": true
+          },
+          {
+            "type": "call_expression_with_bareword",
+            "named": true
+          },
+          {
+            "type": "call_expression_with_spaced_args",
+            "named": true
+          },
+          {
+            "type": "call_expression_with_variable",
+            "named": true
+          },
+          {
+            "type": "hash_access_variable",
+            "named": true
+          },
+          {
+            "type": "hash_access_variable_simple",
+            "named": true
+          },
+          {
+            "type": "hash_ref",
+            "named": true
+          },
+          {
+            "type": "hash_variable",
+            "named": true
+          },
+          {
+            "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "package_variable",
+            "named": true
+          },
+          {
+            "type": "scalar_dereference",
+            "named": true
+          },
+          {
+            "type": "scalar_variable",
+            "named": true
+          },
+          {
+            "type": "special_scalar_variable",
+            "named": true
+          },
+          {
+            "type": "typeglob",
+            "named": true
+          },
+          {
+            "type": "{",
+            "named": false
+          },
+          {
+            "type": "}",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -5955,11 +6050,19 @@
           "named": true
         },
         {
+          "type": "array_last_index",
+          "named": true
+        },
+        {
           "type": "array_ref",
           "named": true
         },
         {
           "type": "array_variable",
+          "named": true
+        },
+        {
+          "type": "arrow_operator",
           "named": true
         },
         {
@@ -11033,6 +11136,10 @@
   {
     "type": "and",
     "named": false
+  },
+  {
+    "type": "array_last_index",
+    "named": true
   },
   {
     "type": "bless",
