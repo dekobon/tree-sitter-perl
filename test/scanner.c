@@ -17,7 +17,7 @@ static void next_char(TSLexer *lexer, bool skip) {
 static void mark(TSLexer *lexer) { (void)lexer; }
 
 static int token(Scanner *scanner, enum TokenType expected, const char *text) {
-  bool valid[DASH_BAREWORD_IN_SUBSCRIPT + 1] = {0};
+  bool valid[EXTERNAL_TOKEN_COUNT] = {0};
   valid[expected] = true;
   Input input = {.lexer = {.advance = next_char, .mark_end = mark}, .next = text};
   next_char(&input.lexer, false);
@@ -54,7 +54,7 @@ int main(void) {
   assert(token(&restored, HEREDOC_CONTENT, "$x") == -1);
   Input line = {.lexer = {.advance = next_char, .mark_end = mark}, .next = "some text $x"};
   next_char(&line.lexer, false);
-  const bool content[DASH_BAREWORD_IN_SUBSCRIPT + 1] = {[HEREDOC_CONTENT] = true};
+  const bool content[EXTERNAL_TOKEN_COUNT] = {[HEREDOC_CONTENT] = true};
   assert(scan(&restored, &line.lexer, content));
   assert(line.lexer.lookahead == '$');
   assert(token(&restored, HEREDOC_CONTENT, "\n B") == HEREDOC_CONTENT);

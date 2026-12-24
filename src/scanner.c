@@ -39,6 +39,7 @@ enum TokenType {
   KEYWORD_BEFORE_COMMA,
   DASH_BAREWORD_BEFORE_COMMA,
   DASH_BAREWORD_IN_SUBSCRIPT,
+  EXTERNAL_TOKEN_COUNT,
 };
 
 // Reserve five snapshot bytes for the opening delimiter and scanner flags.
