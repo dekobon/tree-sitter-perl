@@ -82,6 +82,24 @@ fn edit_nested_interpolation() {
 }
 
 #[test]
+fn recover_quotes_after_abandoned_substitutions() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let source = "s{a};\n".repeat(300) + "my $v = q{z}; print qq{ok}; print 1;";
+    let tree = parser.parse(&source, None).unwrap();
+    let root = tree.root_node();
+    assert!(root.has_error());
+    let start = source.find("qq{ok}").unwrap();
+    let quote = root
+        .named_descendant_for_byte_range(start, start + 6)
+        .unwrap();
+    assert_eq!(quote.kind(), "string_qq_quoted");
+    assert_eq!(quote.byte_range(), start..start + 6);
+}
+
+#[test]
 fn deeply_nested_interpolation() {
     let mut parser = Parser::new();
     parser

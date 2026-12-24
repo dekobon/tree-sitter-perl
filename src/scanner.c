@@ -342,9 +342,17 @@ static bool parse_start_delimiter(Scanner *scanner, TSLexer *lexer, enum TokenTy
   if (!lexer->lookahead) return false;
   if (scanner->start_delimiter_char) {
     unsigned free_bytes = sizeof(scanner->pending) - scanner->parent_size - scanner->pending_size;
-    if (free_bytes < SNAPSHOT_HEADER) return false;
-    save_delimiter(scanner, scanner->pending + sizeof(scanner->pending) - scanner->parent_size - SNAPSHOT_HEADER);
-    scanner->parent_size += SNAPSHOT_HEADER;
+    if (free_bytes >= SNAPSHOT_HEADER) {
+      save_delimiter(scanner, scanner->pending + sizeof(scanner->pending) - scanner->parent_size - SNAPSHOT_HEADER);
+      scanner->parent_size += SNAPSHOT_HEADER;
+    } else if (scanner->parent_size) {
+      // Recovery can abandon incomplete substitutions without an end token.
+      // At the snapshot limit, restart at this quote so later statements can
+      // still parse. Never discard pending heredocs to make space.
+      scanner->parent_size = 0;
+    } else {
+      return false;
+    }
   }
 
   scanner->start_delimiter_char = lexer->lookahead;
