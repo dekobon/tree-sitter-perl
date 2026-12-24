@@ -1,5 +1,4 @@
-// the constant contains the order of precedence.
-// the lower the value, higher the precedence.
+// Higher values bind more tightly.
 const PRECEDENCE = {
   // A TERM has the highest precedence in Perl.
   // They include variables, quote and quote-like operators, any expression in parentheses,
@@ -18,9 +17,9 @@ const PRECEDENCE = {
   BODMAS_2: 76,
   SHIFT_OPERATORS: 75,
   NAMED_UNARY: 74,
-  RELATIONAL_OPERATORS: 73,
-  EQUALITY_OPERATORS: 72,
-  ISA_OPERATOR: 71,
+  ISA_OPERATOR: 73,
+  RELATIONAL_OPERATORS: 72,
+  EQUALITY_OPERATORS: 71,
   BITWISE_AND: 70,
   BITWISE_OR_XOR: 69,
   LOGICAL_AND: 68,
@@ -960,9 +959,12 @@ export default grammar({
     )),
 
     // has chaining. example: $a > $b > $c
+    // Each repeated step needs its own precedence. Otherwise the step's operand
+    // absorbs a following lower-precedence operator, such as `?:` or `&&`.
+    // Keep the existing right-nested tree for comparisons of equal precedence.
     _relational_expression: $ => prec.left(PRECEDENCE.RELATIONAL_OPERATORS, seq(
       field('variable', $._expression),
-      repeat1(seq(
+      repeat1(prec.right(PRECEDENCE.RELATIONAL_OPERATORS, seq(
         choice(
           '<',
           '>',
@@ -974,14 +976,14 @@ export default grammar({
           'ge',
         ),
         $._expression,
-      ))
+      )))
     )),
 
     // first few has chaining
     _equality_expression: $ => prec.left(PRECEDENCE.EQUALITY_OPERATORS, choice(
       seq(
         field('variable', $._expression),
-        repeat1(seq(
+        repeat1(prec.right(PRECEDENCE.EQUALITY_OPERATORS, seq(
           choice(
             '==',
             '!=',
@@ -989,7 +991,7 @@ export default grammar({
             'ne',
           ),
           $._expression,
-        ))
+        )))
       ),
       seq(
         field('variable', $._expression),
