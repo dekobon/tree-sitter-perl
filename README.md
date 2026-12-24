@@ -193,6 +193,11 @@ look up node names and fields. The [test corpus](test/corpus/) pairs Perl
 snippets with their expected trees, including [expressions](test/corpus/expression.txt),
 [heredocs](test/corpus/heredoc.txt), and [quote-like operators](test/corpus/quote-like-operators.txt).
 
+The [editor queries](queries/) cover highlighting, tags, lexical variables,
+POD injections, folding, and indentation. Use them with the matching parser
+version. Rust and Node expose constants such as `HIGHLIGHTS_QUERY`; Python
+ships the same files as package resources. See [grammar coverage](SPECIFICATION.md).
+
 ## Development
 
 Edit [the grammar](grammar.js) for syntax rules or [the external scanner](src/scanner.c)
@@ -216,13 +221,14 @@ make test-c                         # Requires pkg-config and the Tree-sitter ru
 go test ./...
 node --test bindings/node/binding_test.js
 python bindings/python/tests/test_binding.py
-cargo test                          # Includes incremental parsing tests
+cargo test --locked                 # Includes incremental parsing tests
 swift test
 ```
 
 ### Other builds and maintenance
 
-- **WebAssembly:** Run `npm run build-wasm` with Docker running.
+- **WebAssembly:** Run `npm run build-wasm` to build and test
+  `dekobon-tree-sitter-perl.wasm` with `web-tree-sitter`.
 - **Native Node.js binding:** Run `npm run build`. To create a Node-API
   binary for the current platform in `prebuilds/`, run `npm run pre-build`.
 - **Tree-sitter CLI upgrades:** Run `tree-sitter init --update` only in a
@@ -232,13 +238,11 @@ swift test
 
 ## Releases
 
-Keep the version in the package manifests and C builds in sync. Publish a
-GitHub release tagged `vX.Y.Z` so Go and Swift can resolve the same revision.
-The [release workflow](.github/workflows/publish.yml) runs the binding tests,
-packages the C sources as a workflow artifact, and builds packages for npm,
-GitHub Packages, crates.io, and PyPI. Configure `NPM_AUTH_TOKEN` and
-`CRATES_TOKEN` in the repository and register `publish.yml` as a trusted
-publisher on PyPI before publishing.
+Review the [changelog](CHANGELOG.md) and [release guide](docs/cutting-a-release.md).
+Run the [Release workflow](.github/workflows/release.yml) manually for a
+build-only rehearsal. A verified, signed release tag starts publication.
+Go and Swift use the same tag. Download the C archive, WASM parser and
+package files from [GitHub Releases](https://github.com/dekobon/tree-sitter-perl/releases).
 
 ## Related project
 

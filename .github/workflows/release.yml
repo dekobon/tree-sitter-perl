@@ -1,0 +1,205 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  # Dispatch is always a rehearsal, even when the selected ref is a tag.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: metadata
+        run: |
+          python3 scripts/validate.py
+          echo "version=$(node -p 'require("./tree-sitter.json").metadata.version')" >> "$GITHUB_OUTPUT"
+      - name: Verify the annotated tag and master ancestry
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/validate.py "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/master
+          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse HEAD)"
+          oid=$(git rev-parse "$GITHUB_REF^{tag}")
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$oid" --jq '.verification.verified')" = true
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/build.yml
+
+  tagged-clients:
+    needs: validate
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Test Go and Swift from the tag or rehearsal checkout
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          bash scripts/consumers.sh go "$TAG"
+          bash scripts/consumers.sh swift "$TAG"
+
+  artifacts:
+    needs: [validate, checks, tagged-clients]
+    uses: ./.github/workflows/artifacts.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+
+  attest:
+    needs: artifacts
+    if: github.event_name == 'push' && github.repository == 'dekobon/tree-sitter-perl' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-checksums: bundle/SHA256SUMS
+
+  npm:
+    needs: [validate, attest]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+      - id: stage
+        run: python3 scripts/registry.py npm "$VERSION" stage >> "$GITHUB_OUTPUT"
+      - if: steps.stage.outputs.publish == 'true'
+        run: npm publish pending/*.tgz --ignore-scripts --provenance --access public
+      - run: python3 scripts/registry.py npm "$VERSION" verify
+
+  github-packages:
+    needs: [validate, attest]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com/
+          scope: '@dekobon'
+      - env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/registry.py github "$VERSION" stage
+          if compgen -G 'pending/*.tgz' > /dev/null; then
+            npm publish pending/*.tgz --ignore-scripts --registry=https://npm.pkg.github.com/
+          fi
+          python3 scripts/registry.py github "$VERSION" verify
+
+  crates:
+    needs: [validate, attest]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: '1.99.0'
+      - id: stage
+        run: python3 scripts/registry.py crates "$VERSION" stage >> "$GITHUB_OUTPUT"
+      - name: Check Cargo will package the same bytes
+        if: steps.stage.outputs.publish == 'true'
+        run: |
+          cargo package --locked
+          cmp pending/*.crate target/package/*.crate
+      - id: auth
+        if: steps.stage.outputs.publish == 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - if: steps.stage.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify
+      - run: python3 scripts/registry.py crates "$VERSION" verify
+
+  pypi:
+    needs: [validate, attest]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - id: stage
+        run: python3 scripts/registry.py pypi "$VERSION" stage >> "$GITHUB_OUTPUT"
+      - if: steps.stage.outputs.publish == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pending/
+      - run: python3 scripts/registry.py pypi "$VERSION" verify
+
+  release:
+    needs: [npm, github-packages, pypi, crates]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bundle
+      - name: Publish the verified GitHub assets last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/github-release.sh
