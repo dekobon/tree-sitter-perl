@@ -958,10 +958,10 @@ export default grammar({
       ),
     )),
 
-    // has chaining. example: $a > $b > $c
-    // Each repeated step needs its own precedence. Otherwise the step's operand
-    // absorbs a following lower-precedence operator, such as `?:` or `&&`.
-    // Keep the existing right-nested tree for comparisons of equal precedence.
+    // Keep the repeat rules for compatibility. At equal precedence the parser
+    // shifts into the right operand, preserving the existing right-nested tree
+    // for chains such as $a > $b > $c. This describes syntax, not evaluation.
+    // Each step needs its own precedence to stop before `?:`, `&&`, etc.
     _relational_expression: $ => prec.left(PRECEDENCE.RELATIONAL_OPERATORS, seq(
       field('variable', $._expression),
       repeat1(prec.right(PRECEDENCE.RELATIONAL_OPERATORS, seq(
@@ -979,7 +979,7 @@ export default grammar({
       )))
     )),
 
-    // first few has chaining
+    // Only the first equality branch accepts chains.
     _equality_expression: $ => prec.left(PRECEDENCE.EQUALITY_OPERATORS, choice(
       seq(
         field('variable', $._expression),

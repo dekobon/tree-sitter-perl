@@ -93,6 +93,7 @@ fn long_logical_chains_of_comparisons() {
     let tree = parser.parse(&source, None).unwrap();
     let root = tree.root_node();
     assert!(!root.has_error());
+    // Allow slow debug builds while catching runaway parses of long expressions.
     assert!(
         started.elapsed().as_secs() < 10,
         "comparison chain regression"
