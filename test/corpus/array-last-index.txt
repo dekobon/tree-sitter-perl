@@ -74,12 +74,27 @@ $objects->[0]->$#* = 2;
 Postfix last index as an arrow receiver
 ==================
 
+$r->$#*->[0];
+$r->$#*->@*;
 $r->$#*->foo;
 $r->$#*->$#*;
 
 ---
 
 (source_file
+  (array_access_variable
+    array_variable: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator)
+    index: (integer))
+  (array_dereference
+    (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator))
   (method_invocation
     object_return_value: (length_expression
       array_reference: (scalar_variable)

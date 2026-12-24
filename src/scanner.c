@@ -6,6 +6,7 @@
 
 enum TokenType {
   SCALAR_VARIABLE_EXTERNAL,
+  BRACED_ELEMENT_NAME,
   START_DELIMITER,
   END_DELIMITER,
   STRING_CONTENT,
@@ -552,10 +553,16 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     }
   } else {
     if (!valid_symbols[KEYWORD_BEFORE_COMMA]) return false;
-    const char *word = first == 'a' ? "and" : "not";
+    const char *word = first == 'a' ? "and" : first == 'f' ? "for" : "not";
     while (*word) {
       if (lexer->lookahead != *word++) return false;
       advance(lexer);
+    }
+    if (first == 'f' && lexer->lookahead == 'e') {
+      for (word = "each"; *word; word++) {
+        if (lexer->lookahead != *word) return false;
+        advance(lexer);
+      }
     }
   }
   lexer->mark_end(lexer);
@@ -592,6 +599,37 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
   return true;
 }
 
+// Only claim the name in ${name[index]} or ${name{key}} after seeing a
+// subscript. In ${name()} and ${name->method()} the grammar needs the name
+// as an ordinary identifier to parse the expression inside the braces.
+static bool scan_braced_element_name(TSLexer *lexer) {
+  if (lexer->lookahead == ':') {
+    advance(lexer);
+    if (lexer->lookahead != ':') return false;
+    advance(lexer);
+  }
+  for (;;) {
+    if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_') return false;
+    do advance(lexer); while (is_identifier(lexer));
+    if (lexer->lookahead == ':') {
+      advance(lexer);
+      if (lexer->lookahead != ':') return false;
+    } else if (lexer->lookahead != '\'') {
+      break;
+    }
+    advance(lexer);
+  }
+  lexer->mark_end(lexer);
+  if (lexer->lookahead == '-') {
+    advance(lexer);
+    if (lexer->lookahead != '>') return false;
+    advance(lexer);
+  }
+  if (lexer->lookahead != '[' && lexer->lookahead != '{') return false;
+  lexer->result_symbol = BRACED_ELEMENT_NAME;
+  return true;
+}
+
 static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   // on ERROR, external scanner is called with all valid_symbols to be true.
   // so for our usecase we need this logic.
@@ -609,6 +647,11 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       && valid_symbols[START_DELIMITER_SLASH]
       && valid_symbols[AUTOMATIC_SEMICOLON]) {
     return false;
+  }
+
+  if (valid_symbols[BRACED_ELEMENT_NAME] &&
+      (iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == ':')) {
+    return scan_braced_element_name(lexer);
   }
 
   if (valid_symbols[SCALAR_VARIABLE_EXTERNAL]) {
@@ -981,7 +1024,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
     // Do not cross the start of a pending heredoc body during lookahead.
     while (iswspace(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
-    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n') {
+    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n' || lexer->lookahead == 'f') {
       return scan_autoquoted_word(scanner, lexer, valid_symbols);
     }
   }

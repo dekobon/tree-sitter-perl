@@ -25,6 +25,14 @@ static int token(Scanner *scanner, enum TokenType expected, const char *text) {
   return input.lexer.result_symbol;
 }
 
+static void test_braced_elements(Scanner *scanner) {
+  assert(token(scanner, BRACED_ELEMENT_NAME, "::map{key}") == BRACED_ELEMENT_NAME);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "pkg::list->[0]") == BRACED_ELEMENT_NAME);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "pkg::call()") == -1);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "obj->method()") == -1);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "1[0]") == -1);
+}
+
 static void test_scalar_digits(Scanner *scanner) {
   // Seed the first lookahead directly: next_char reads only single bytes.
   const int32_t unicode[] = {0x0660, 0x1D7D8, 0x390C3, 0x10FFFF, 0};
@@ -213,6 +221,7 @@ static void test_quote_contexts(void) {
 
 int main(void) {
   Scanner scanner = {0}, restored = {0};
+  test_braced_elements(&scanner);
   test_scalar_digits(&scanner);
   test_qq_nesting();
   test_quote_contexts();
@@ -292,6 +301,11 @@ int main(void) {
   assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-e $f}") == -1);
   assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo =>") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "for => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach # key\n => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach::test() => 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach my $x (@a)") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreachx => 1") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, " not=>1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and\n=> 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not # c\n=> 1") == KEYWORD_BEFORE_COMMA);

@@ -73,6 +73,7 @@ export default grammar({
 
   externals: $ => [
     $._scalar_variable_external,
+    $._braced_element_name,
     $._start_delimiter,
     $._end_delimiter,
     $._string_content,
@@ -1553,7 +1554,6 @@ export default grammar({
       seq('$', '{', alias($._braced_element_name, $.scalar_variable)),
       alias(/\$\{\^[A-Z_][A-Z_0-9]*/, $.special_scalar_variable),
     ),
-    _braced_element_name: $ => seq($._scalar_variable_external, repeat(seq(choice('::', "'"), /[a-zA-Z_]\w*/))),
     _braced_array_element: $ => seq(
       $._braced_element,
       $._braced_index, repeat(choice($._braced_index, $._braced_key)), '}',
@@ -1562,8 +1562,25 @@ export default grammar({
       $._braced_element,
       $._braced_key, repeat(choice($._braced_index, $._braced_key)), '}',
     ),
-    _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', $._expression), ']'),
-    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', getHashKeyValues($)), '}'),
+    // In a double-quoted interpolation the inner quotes can be written as \".
+    _escaped_subscript_string: $ => seq(
+      '\\"', repeat(choice(/[^$"\\]+/, /\\[^"$]/, '\\$', $.interpolation)), '\\"',
+    ),
+    _quoted_subscript: $ => choice(
+      alias($._escaped_subscript_string, $.string_double_quoted),
+      alias($._subscript_concat, $.binary_expression),
+    ),
+    _subscript_concat: $ => prec.left(PRECEDENCE.BODMAS_2, choice(
+      seq(field('variable', $._quoted_subscript), field('operator', '.'),
+        field('variable', choice($._expression, $._quoted_subscript))),
+      seq(field('variable', $._expression), field('operator', '.'), field('variable', $._quoted_subscript)),
+    )),
+    _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', choice(
+      $._expression, $._quoted_subscript,
+    )), ']'),
+    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', choice(
+      getHashKeyValues($), $._quoted_subscript,
+    )), '}'),
 
     // print "${\(hello())}";
     // function_call_in_interpolation: $ => seq(
@@ -1607,8 +1624,11 @@ export default grammar({
       '$', with_or_without_curly_brackets(/[!"#$%&'()*+,-./0123456789:;<=>?@\]\[\\^_`|~]/),
     )),
 
-    scalar_variable: $ => prec.left(PRECEDENCE.TERM, seq(
-      '$', with_or_without_curly_brackets($._scalar_variable_external)
+    scalar_variable: $ => prec.left(PRECEDENCE.TERM, choice(
+      seq('$', $._scalar_variable_external),
+      // Match the complete name or leave the contents to scalar_dereference.
+      // Consuming only the identifier would hide the call in ${foo()}.
+      /\$\{[\p{L}_][\p{L}\p{N}_]*\}/,
     )),
 
     typeglob: $ => prec(PRECEDENCE.TERM, seq(
@@ -1618,6 +1638,7 @@ export default grammar({
     array_access_variable: $ => prec.left(PRECEDENCE.TERM, seq(
       field('array_variable', choice(
         $._variables,
+        $.length_expression,
         $.array_dereference,
         $.array_ref,
 
@@ -1760,17 +1781,17 @@ export default grammar({
 
     array_last_index: $ => token('$#*'),
 
-    array_dereference: $ => prec.right(PRECEDENCE.TERM, seq(
-      '@',
-      choice(
+    array_dereference: $ => choice(
+      prec.left(PRECEDENCE.ARROW_OPERATOR, seq(getLValueRules($), $.arrow_operator, '@*')),
+      prec.right(PRECEDENCE.TERM, seq('@', choice(
         with_curly_brackets($._expression),
         with_or_without_curly_brackets($.array_dereference),
         with_or_without_curly_brackets($.scalar_variable),
         with_or_without_brackets($.special_scalar_variable),
         with_or_without_brackets($.hash_access_variable_simple),
         with_or_without_brackets($.hash_access_variable),
-      ),
-    )),
+      ))),
+    ),
 
     hash_dereference: $ => prec.left(PRECEDENCE.TERM ,seq(
       '%',
@@ -1802,8 +1823,6 @@ export default grammar({
       choice(
         'sub',
         'state',
-        'for',
-        'foreach',
         'require',
         'and',
         'not',
@@ -1952,6 +1971,7 @@ function getLValueRules($) {
 function getHashKeyValues($) {
   return choice(
     $.keywords_in_hash_key,
+    alias(choice('for', 'foreach'), $.keywords_in_hash_key),
     alias($._dash_bareword_in_subscript, $.dash_bareword),
     $.unary_expression,
     $.array,
