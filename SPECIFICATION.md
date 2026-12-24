@@ -12,7 +12,7 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   filters. Syntax that depends on runtime declarations can be ambiguous.
 - [Queries](queries/) recognize named subroutine and package declarations,
   bareword calls, common literals and variables. Lexical definitions cover
-  simple `my` and `state` declarations; they do not resolve package aliases.
+  scalar and list forms of `my` and `state`; they do not resolve package aliases.
   POD injection requires an editor with a POD parser. Folding and indentation
   depend on the editor's capture conventions.
 

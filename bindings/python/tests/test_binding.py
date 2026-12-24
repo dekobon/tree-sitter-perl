@@ -27,6 +27,19 @@ class TestPerl(unittest.TestCase):
                 captures = QueryCursor(Query(language, source)).captures(root)
                 self.assertTrue(any(n.text.startswith(text) for n in captures[capture]))
 
+    def test_list_declarations(self):
+        language = Language(perl.language())
+        root = Parser(language).parse(
+            b"my ($x, $y, @rest) = @_; state ($a, $b) = (1, 2); our ($pkg, $other);"
+        ).root_node
+        self.assertFalse(root.has_error, str(root))
+        source = files(perl).joinpath("locals.scm").read_text(encoding="utf-8")
+        captures = QueryCursor(Query(language, source)).captures(root)
+        self.assertCountEqual(
+            [node.text for node in captures["local.definition"]],
+            [b"$x", b"$y", b"@rest", b"$a", b"$b"],
+        )
+
     def test_heredoc(self):
         parser = Parser(Language(perl.language()))
         root = parser.parse(b"print <<EOF;\nhello\nEOF\n").root_node
