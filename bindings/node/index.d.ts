@@ -55,6 +55,8 @@ declare const binding: {
 
   /** The symbol tagging query for this grammar. */
   TAGS_QUERY?: string;
+  FOLDS_QUERY?: string;
+  INDENTS_QUERY?: string;
 };
 
 export default binding;

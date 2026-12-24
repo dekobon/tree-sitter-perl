@@ -4,6 +4,11 @@
       "name": "perl",
       "camelcase": "Perl",
       "scope": "source.perl",
+      "injection-regex": "^perl$",
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
+      "locals": "queries/locals.scm",
+      "tags": "queries/tags.scm",
       "path": ".",
       "file-types": [
         "pl", "pm", "t"

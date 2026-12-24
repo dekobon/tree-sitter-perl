@@ -19,6 +19,8 @@ const queries = [
   ["INJECTIONS_QUERY", `${root}/queries/injections.scm`],
   ["LOCALS_QUERY", `${root}/queries/locals.scm`],
   ["TAGS_QUERY", `${root}/queries/tags.scm`],
+  ["FOLDS_QUERY", `${root}/queries/folds.scm`],
+  ["INDENTS_QUERY", `${root}/queries/indents.scm`],
 ];
 
 for (const [prop, path] of queries) {

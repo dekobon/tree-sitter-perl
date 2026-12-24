@@ -1,6 +1,36 @@
 use tree_sitter::{InputEdit, Parser, Point};
 
 #[test]
+fn edit_unicode_heredoc() {
+    check_edit("print <<EOF;\nλ🐪\nEOF\n", "λ");
+}
+
+#[test]
+fn nested_quotes_and_recovery() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let nested = format!("my $x = q{}text{};\n", "{".repeat(4096), "}".repeat(4096));
+    let source = nested.repeat(32);
+    let started = std::time::Instant::now();
+    let tree = parser.parse(&source, None).unwrap();
+    assert!(!tree.root_node().has_error());
+    assert_eq!(tree.root_node().end_byte(), source.len());
+    assert!(
+        started.elapsed().as_secs() < 10,
+        "nested delimiter regression"
+    );
+    let broken = parser.parse("sub broken { my $x = ;", None).unwrap();
+    assert!(broken.root_node().has_error());
+    assert!(!parser
+        .parse("my $x = 1;", None)
+        .unwrap()
+        .root_node()
+        .has_error());
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

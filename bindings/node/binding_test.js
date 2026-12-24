@@ -3,6 +3,14 @@ import { test } from "node:test";
 import Parser from "tree-sitter";
 import language from "./index.js";
 
+test("ships valid editor queries", () => {
+  for (const name of ["HIGHLIGHTS", "TAGS", "INJECTIONS", "LOCALS", "FOLDS", "INDENTS"]) {
+    const source = language[`${name}_QUERY`];
+    assert.ok(source);
+    new Parser.Query(language, source);
+  }
+});
+
 test("parses a Perl require expression", () => {
   const parser = new Parser();
   parser.setLanguage(language);

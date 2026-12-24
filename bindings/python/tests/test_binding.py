@@ -1,11 +1,32 @@
 import unittest
 
-from tree_sitter import Language, Parser
+from importlib.resources import files
+
+from tree_sitter import Language, Parser, Query, QueryCursor
 
 import dekobon_tree_sitter_perl as perl
 
 
 class TestPerl(unittest.TestCase):
+    def test_queries(self):
+        language = Language(perl.language())
+        root = Parser(language).parse(
+            b"sub hello { my $x = 10; return $x; }\nhello();\n=pod\ntext\n=cut\n"
+        ).root_node
+        self.assertFalse(root.has_error, str(root))
+        for name, capture, text in [
+            ("highlights", "number", b"10"),
+            ("tags", "name", b"hello"),
+            ("locals", "local.definition", b"$x"),
+            ("injections", "injection.content", b"=pod"),
+            ("folds", "fold", b"{"),
+            ("indents", "indent.begin", b"{"),
+        ]:
+            with self.subTest(name=name):
+                source = files(perl).joinpath(f"{name}.scm").read_text(encoding="utf-8")
+                captures = QueryCursor(Query(language, source)).captures(root)
+                self.assertTrue(any(n.text.startswith(text) for n in captures[capture]))
+
     def test_heredoc(self):
         parser = Parser(Language(perl.language()))
         root = parser.parse(b"print <<EOF;\nhello\nEOF\n").root_node

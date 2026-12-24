@@ -28,13 +28,9 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=bindings/c/native");
     println!("cargo:rerun-if-changed=queries");
-    c_config.files(["bindings/c/native/language.c", "bindings/c/native/external.c"]);
+    c_config.files([
+        "bindings/c/native/language.c",
+        "bindings/c/native/external.c",
+    ]);
     c_config.compile("dekobon-tree-sitter-perl");
-
-    for query in ["highlights", "injections", "locals", "tags"] {
-        println!("cargo:rustc-check-cfg=cfg(with_{query}_query)");
-        if std::path::Path::new(&format!("queries/{query}.scm")).exists() {
-            println!("cargo:rustc-cfg=with_{query}_query");
-        }
-    }
 }
