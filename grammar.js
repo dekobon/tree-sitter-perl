@@ -1560,11 +1560,20 @@ export default grammar({
     _escaped_subscript_string: $ => seq(
       '\\"', repeat(choice(/[^$"\\]+/, /\\[^"$]/, '\\$', $.interpolation)), '\\"',
     ),
+    _quoted_subscript: $ => choice(
+      alias($._escaped_subscript_string, $.string_double_quoted),
+      alias($._subscript_concat, $.binary_expression),
+    ),
+    _subscript_concat: $ => prec.left(PRECEDENCE.BODMAS_2, choice(
+      seq(field('variable', $._quoted_subscript), field('operator', '.'),
+        field('variable', choice($._expression, $._quoted_subscript))),
+      seq(field('variable', $._expression), field('operator', '.'), field('variable', $._quoted_subscript)),
+    )),
     _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', choice(
-      $._expression, alias($._escaped_subscript_string, $.string_double_quoted),
+      $._expression, $._quoted_subscript,
     )), ']'),
     _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', choice(
-      getHashKeyValues($), alias($._escaped_subscript_string, $.string_double_quoted),
+      getHashKeyValues($), $._quoted_subscript,
     )), '}'),
 
     // print "${\(hello())}";

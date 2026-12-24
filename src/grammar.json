@@ -7725,6 +7725,105 @@
         }
       ]
     },
+    "_quoted_subscript": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_escaped_subscript_string"
+          },
+          "named": true,
+          "value": "string_double_quoted"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_subscript_concat"
+          },
+          "named": true,
+          "value": "binary_expression"
+        }
+      ]
+    },
+    "_subscript_concat": {
+      "type": "PREC_LEFT",
+      "value": 76,
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "FIELD",
+                "name": "variable",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_quoted_subscript"
+                }
+              },
+              {
+                "type": "FIELD",
+                "name": "operator",
+                "content": {
+                  "type": "STRING",
+                  "value": "."
+                }
+              },
+              {
+                "type": "FIELD",
+                "name": "variable",
+                "content": {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_quoted_subscript"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "FIELD",
+                "name": "variable",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_expression"
+                }
+              },
+              {
+                "type": "FIELD",
+                "name": "operator",
+                "content": {
+                  "type": "STRING",
+                  "value": "."
+                }
+              },
+              {
+                "type": "FIELD",
+                "name": "variable",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_quoted_subscript"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
     "_braced_index": {
       "type": "SEQ",
       "members": [
@@ -7755,13 +7854,8 @@
                 "name": "_expression"
               },
               {
-                "type": "ALIAS",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_escaped_subscript_string"
-                },
-                "named": true,
-                "value": "string_double_quoted"
+                "type": "SYMBOL",
+                "name": "_quoted_subscript"
               }
             ]
           }
@@ -7878,13 +7972,8 @@
                 ]
               },
               {
-                "type": "ALIAS",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_escaped_subscript_string"
-                },
-                "named": true,
-                "value": "string_double_quoted"
+                "type": "SYMBOL",
+                "name": "_quoted_subscript"
               }
             ]
           }
