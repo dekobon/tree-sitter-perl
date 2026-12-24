@@ -1576,7 +1576,8 @@ export default grammar({
     false: $ => 'false',
 
     special_scalar_variable: $ => prec.right(PRECEDENCE.TERM, seq(
-      '$', with_or_without_curly_brackets(/#*|[!"#$%&'()*+,-./0123456789:;<=>?@\]\[\\_`|~]/), // NOTE: ab is removed as my $a = 1 is possible
+      // An empty name would steal the sigil from ${...} dereferences.
+      '$', with_or_without_curly_brackets(/[!"#$%&'()*+,-./0123456789:;<=>?@\]\[\\^_`|~]/),
     )),
 
     scalar_variable: $ => prec.left(PRECEDENCE.TERM, seq(

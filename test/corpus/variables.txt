@@ -42,3 +42,43 @@ my $z = $10;
       (scope)
       (scalar_variable))
     (scalar_variable)))
+
+=================================================
+Punctuation special variables and control variables inside strings
+=================================================
+
+print "$^ $~ $^W";
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments
+      (string_double_quoted
+        (interpolation (special_scalar_variable))
+        (interpolation (special_scalar_variable))
+        (interpolation (scalar_variable))))))
+
+=================================================
+Assign through a reference passed as the first subroutine argument
+=================================================
+
+sub set { ${$_[0]} = 1; }
+my $v = ${$ref};
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    body: (block
+      (binary_expression
+        variable: (scalar_dereference
+          (array_access_variable
+            array_variable: (special_scalar_variable)
+            index: (integer)))
+        variable: (integer))))
+  (binary_expression
+    variable: (variable_declaration (scope) variable_name: (scalar_variable))
+    variable: (scalar_dereference (scalar_variable))))

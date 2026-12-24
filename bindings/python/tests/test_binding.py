@@ -47,6 +47,15 @@ class TestPerl(unittest.TestCase):
         )
         self.assert_highlights(b"$r->$#*; # real", {"comment": [(9, 15)]})
 
+    def test_braced_scalar_references(self):
+        self.assert_highlights(
+            b'print "$^ $~ $^W";', {"variable": [(7, 9), (10, 12), (13, 16)]},
+        )
+        self.assert_highlights(
+            b"${$_[0]} = 1; ${$ref} = 1;",
+            {"variable": [(2, 4), (16, 20)]},
+        )
+
     def test_queries(self):
         language = Language(perl.language())
         root = Parser(language).parse(

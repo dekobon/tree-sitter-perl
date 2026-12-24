@@ -56,6 +56,12 @@ fn edit_postfix_last_index() {
 }
 
 #[test]
+fn edit_scalar_dereference() {
+    check_replacement("${$_[0]} = 1;", "$_[0]", "$ref");
+    check_replacement("${$ref} = 1;", "$ref", "$_[0]");
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }
