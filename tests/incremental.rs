@@ -71,6 +71,7 @@ fn edit_braced_interpolation() {
 
 #[test]
 fn edit_nested_interpolation() {
+    check_replacement("qq{ {${h{q{key}}}} }; print 1;", "q{key}", "qq!key!");
     check_replacement("qq( (x $) z ); print 1;", "$)", "$y)");
     check_replacement("qq[ a [x $y] z ];", "$y]", "$]");
     let source = "print qq{before {inner $x} after}; print 1;";

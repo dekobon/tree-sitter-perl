@@ -56,6 +56,9 @@ static void round_trip(const Scanner *scanner, Scanner *restored) {
   assert(restored->end_delimiter_char == scanner->end_delimiter_char);
   assert(restored->is_delimiter_enclosing == scanner->is_delimiter_enclosing);
   assert(restored->depth == scanner->depth);
+  assert(restored->is_separator_delimiter_parsed == scanner->is_separator_delimiter_parsed);
+  assert(restored->in_heredoc_body == scanner->in_heredoc_body);
+  assert(restored->parent_size == scanner->parent_size);
   assert(restored->pending_size == scanner->pending_size);
   assert(memcmp(restored->pending, scanner->pending, scanner->pending_size) == 0);
 }
@@ -82,6 +85,7 @@ static void test_qq_nesting(void) {
   assert(serialize(&restored, state) == 0);
 
   // Siblings close their own groups; escaped delimiters do not count.
+  deserialize(&scanner, NULL, 0);
   assert(token(&scanner, START_DELIMITER, "(") == START_DELIMITER);
   rest = scan_text(&scanner, STRING_QQ_QUOTED_CONTENT, "a (b) (c) d) e", &symbol);
   assert(symbol == STRING_QQ_QUOTED_CONTENT && strcmp(rest, ") e") == 0);
@@ -163,12 +167,52 @@ static void test_qq_nesting(void) {
   assert(serialize(&scanner, state) == sizeof(state));
   round_trip(&scanner, &restored);
   assert(restored.depth == 3);
+  assert(token(&restored, START_DELIMITER, "[") == -1);
+  assert(restored.depth == 3 && restored.parent_size == 0);
+}
+
+static void test_quote_contexts(void) {
+  Scanner outer = {0}, inner = {0};
+  assert(token(&outer, HEREDOC_START_IDENTIFIER, "EOF") == HEREDOC_START_IDENTIFIER);
+  assert(token(&outer, START_DELIMITER, "{") == START_DELIMITER);
+  assert(token(&outer, STRING_QQ_QUOTED_CONTENT, "{{") == STRING_QQ_QUOTED_CONTENT);
+  assert(token(&outer, START_DELIMITER, "!") == START_DELIMITER);
+  assert(token(&outer, START_DELIMITER, "[") == START_DELIMITER);
+  round_trip(&outer, &inner);
+  assert(inner.parent_size == 2 * SNAPSHOT_HEADER);
+  assert(token(&inner, STRING_QQ_QUOTED_CONTENT, "]") == END_DELIMITER);
+  round_trip(&inner, &outer);
+  assert(token(&outer, STRING_SINGLE_Q_QUOTED_CONTENT, "!") == END_DELIMITER);
+  assert(outer.depth == 2 && outer.start_delimiter_char == '{');
+  assert(token(&outer, STRING_QQ_QUOTED_CONTENT, "}}") == STRING_QQ_QUOTED_CONTENT);
+  assert(token(&outer, STRING_QQ_QUOTED_CONTENT, "}") == END_DELIMITER);
+  assert(token(&outer, IMAGINARY_HEREDOC_START, "\n") == IMAGINARY_HEREDOC_START);
+  assert(token(&outer, HEREDOC_CONTENT, "\nEOF") == HEREDOC_END_IDENTIFIER);
+
+  char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  assert(serialize(&outer, state) == 0);
+  unsigned count = sizeof(state) / SNAPSHOT_HEADER;
+  for (unsigned i = 0; i < count; i++) {
+    assert(token(&outer, START_DELIMITER, "(") == START_DELIMITER);
+  }
+  assert(token(&outer, START_DELIMITER, "(") == -1);
+  assert(token(&outer, HEREDOC_START_IDENTIFIER, "AB") == -1);
+  unsigned size = serialize(&outer, state);
+  assert(size == count * SNAPSHOT_HEADER);
+  deserialize(&inner, state, size - 1);
+  assert(serialize(&inner, state) == 0);
+  round_trip(&outer, &inner);
+  for (unsigned i = 0; i < count; i++) {
+    assert(token(&inner, STRING_QQ_QUOTED_CONTENT, ")") == END_DELIMITER);
+  }
+  assert(serialize(&inner, state) == 0);
 }
 
 int main(void) {
   Scanner scanner = {0}, restored = {0};
   test_scalar_digits(&scanner);
   test_qq_nesting();
+  test_quote_contexts();
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);
   unsigned length = serialize(&scanner, state);
