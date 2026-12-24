@@ -118,6 +118,11 @@ int main(void) {
   assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-e $f}") == -1);
   assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo =>") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "for => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach # key\n => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach::test() => 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach my $x (@a)") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreachx => 1") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, " not=>1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and\n=> 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not # c\n=> 1") == KEYWORD_BEFORE_COMMA);

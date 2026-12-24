@@ -1770,8 +1770,6 @@ export default grammar({
       choice(
         'sub',
         'state',
-        'for',
-        'foreach',
         'require',
         'and',
         'not',
@@ -1919,6 +1917,7 @@ function getLValueRules($) {
 function getHashKeyValues($) {
   return choice(
     $.keywords_in_hash_key,
+    alias(choice('for', 'foreach'), $.keywords_in_hash_key),
     alias($._dash_bareword_in_subscript, $.dash_bareword),
     $.unary_expression,
     $.array,

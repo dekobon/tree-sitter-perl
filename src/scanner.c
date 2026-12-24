@@ -450,10 +450,16 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     }
   } else {
     if (!valid_symbols[KEYWORD_BEFORE_COMMA]) return false;
-    const char *word = first == 'a' ? "and" : "not";
+    const char *word = first == 'a' ? "and" : first == 'f' ? "for" : "not";
     while (*word) {
       if (lexer->lookahead != *word++) return false;
       advance(lexer);
+    }
+    if (first == 'f' && lexer->lookahead == 'e') {
+      for (word = "each"; *word; word++) {
+        if (lexer->lookahead != *word) return false;
+        advance(lexer);
+      }
     }
   }
   lexer->mark_end(lexer);
@@ -863,7 +869,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
     // Do not cross the start of a pending heredoc body during lookahead.
     while (iswspace(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
-    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n') {
+    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n' || lexer->lookahead == 'f') {
       return scan_autoquoted_word(scanner, lexer, valid_symbols);
     }
   }
