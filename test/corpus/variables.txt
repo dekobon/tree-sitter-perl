@@ -15,3 +15,30 @@ local $SIG{__WARN__} = sub {};
             (identifier)))
         (anonymous_function
           (block))))
+
+=================================================
+Numeric variable boundaries
+=================================================
+
+my $x = $0;
+my $y = $9;
+my $z = $10;
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (special_scalar_variable))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (special_scalar_variable))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (scalar_variable)))

@@ -2,7 +2,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 #include <wctype.h>
 
 enum TokenType {
@@ -367,9 +366,13 @@ static bool exit_if_heredoc_end_delimiter(Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
+static bool is_ascii_digit(int32_t c) {
+  return c >= '0' && c <= '9';
+}
+
 static bool isSpecialVariableIdentifier(TSLexer *lexer) {
   if (
-    isdigit(lexer->lookahead) // 0-9
+    is_ascii_digit(lexer->lookahead)
     // || lexer->lookahead == 'a' // ab
     // || lexer->lookahead == 'b'
     || lexer->lookahead == '!'
@@ -440,14 +443,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     // ie, any scalar variable starting with special scalar identifier is not valid
     if (isSpecialVariableIdentifier(lexer)) {
 
-      // special case for 0-9 and ab
-      // NOTE/TODO: removed ab as of now
-      // uncomment below two lines to make it work?
-      if (
-        // lexer->lookahead == 'a'
-        // || lexer->lookahead == 'b'
-        isdigit(lexer->lookahead)
-      ) {
+      if (is_ascii_digit(lexer->lookahead)) {
         advance(lexer);
         if (iswalnum(lexer->lookahead)) {
           lexer->result_symbol = SCALAR_VARIABLE_EXTERNAL;

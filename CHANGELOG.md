@@ -8,6 +8,8 @@
   See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
 - Ship Python, Rust and Node packages under fork-specific names, with a
   WebAssembly parser, native Node binaries and six editor queries.
+- Avoid a scanner crash when a special variable starts with a non-ASCII
+  code point. Only ASCII digits identify numeric special variables.
 - Support `require` expressions, preserve queued heredocs across edits,
   distinguish completed heredocs from shifts, and scan nested delimiters
   iteratively. Thanks to the upstream maintainers and contributors.
