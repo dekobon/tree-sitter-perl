@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -6,7 +8,7 @@ from unittest.mock import patch
 
 from inventory import MODULE, check_wheels, digest
 from registry import missing
-from validate import validate
+from validate import NAME, validate
 
 
 class ReleaseTests(unittest.TestCase):
@@ -43,3 +45,33 @@ class ReleaseTests(unittest.TestCase):
     def test_outage_is_not_absence(self, read):
         with self.assertRaises(TimeoutError):
             missing("npm", Path("bundle"), "2.0.0")
+
+    @patch("registry.read")
+    def test_existing_npm_version_must_match(self, read):
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            package = directory / f"{NAME}-2.0.0.tgz"
+            package.write_bytes(b"original")
+            read.return_value = None
+            self.assertEqual(missing("npm", directory, "2.0.0"), {package.name})
+            checksum = base64.b64encode(hashlib.sha512(b"original").digest()).decode()
+            read.return_value = json.dumps(
+                {"versions": {"2.0.0": {"dist": {"integrity": "sha512-" + checksum}}}}
+            )
+            self.assertFalse(missing("npm", directory, "2.0.0"))
+            package.write_bytes(b"rebuilt")
+            with self.assertRaisesRegex(ValueError, "registry conflict"):
+                missing("npm", directory, "2.0.0")
+
+    @patch("registry.read")
+    def test_crate_uses_exact_version(self, read):
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            crate = directory / f"{NAME}-2.0.0.crate"
+            crate.write_bytes(b"crate")
+            index = json.dumps({"vers": "2.0.01", "cksum": "other"})
+            read.return_value = index.encode()
+            self.assertEqual(missing("crates", directory, "2.0.0"), {crate.name})
+            record = json.dumps({"vers": "2.0.0", "cksum": digest(crate)})
+            read.return_value = f"{index}\n{record}".encode()
+            self.assertFalse(missing("crates", directory, "2.0.0"))

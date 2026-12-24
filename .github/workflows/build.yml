@@ -23,8 +23,6 @@ jobs:
       - run: |
           python3 scripts/validate.py
           python3 -m unittest discover -s scripts
-          node --check grammar.js
-          node --check bindings/node/index.js
           test -z "$(gofmt -l bindings/go)"
       - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
@@ -46,6 +44,10 @@ jobs:
         run: |
           cc -std=c11 -Isrc test/scanner.c -o "$RUNNER_TEMP/test-scanner"
           "$RUNNER_TEMP/test-scanner"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.x
+      - run: npm ci
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: tree-sitter/tree-sitter
@@ -67,6 +69,13 @@ jobs:
           read -ra flags <<< "$(pkg-config --cflags --libs dekobon-tree-sitter-perl tree-sitter)"
           cc -std=c11 bindings/c/test.c -o "$RUNNER_TEMP/test-installed" "${flags[@]}"
           "$RUNNER_TEMP/test-installed"
+      - name: Verify the alternate ABI stays out of the bundled sources
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/abi14" -DTREE_SITTER_ABI_VERSION=14 \
+            -DTREE_SITTER_CLI="$PWD/node_modules/.bin/tree-sitter"
+          cmake --build "$RUNNER_TEMP/abi14"
+          grep -Fx '#define LANGUAGE_VERSION 14' "$RUNNER_TEMP/abi14/abi-14/parser.c"
+          git diff --exit-code -- src/
 
   rust:
     runs-on: ubuntu-latest
@@ -126,6 +135,8 @@ jobs:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
     - run: npm ci
+    - run: npm run lint
+      if: runner.os == 'Linux' && matrix.node-version == '24.x'
     - run: npm run generate
     - name: Check generation and save a reviewable patch on drift
       shell: bash

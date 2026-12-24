@@ -28,11 +28,9 @@ for (const [prop, path] of queries) {
     configurable: true,
     enumerable: true,
     get() {
-      delete binding[prop];
-      try {
-        binding[prop] = readFileSync(path, "utf8");
-      } catch { }
-      return binding[prop];
+      const value = readFileSync(path, "utf8");
+      Object.defineProperty(binding, prop, { value });
+      return value;
     }
   });
 }

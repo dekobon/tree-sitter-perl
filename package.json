@@ -13,6 +13,7 @@
     "build": "tree-sitter generate && node-gyp build",
     "build-wasm": "tree-sitter build -w -o dekobon-tree-sitter-perl.wasm && node test/wasm.mjs",
     "generate": "tree-sitter generate",
+    "lint": "eslint grammar.js bindings/node/*.js test/wasm.mjs",
     "test": "tree-sitter test",
     "example": "tree-sitter parse examples/* --quiet --stat",
     "prebuildify": "prebuildify --napi --strip --name tree-sitter-perl"
@@ -50,6 +51,8 @@
     "tree-sitter": "^0.25.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
     "node-gyp": "^13.2.0",
     "prebuildify": "^6.0.1",
     "tree-sitter-cli": "^0.27.3",

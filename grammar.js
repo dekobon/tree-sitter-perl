@@ -1833,21 +1833,6 @@ function commmaSeparatedWithoutOuterBrackets($, rule) {
   ));
 }
 
-function commaSeparatedNext($, rule) {
-  return prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
-    optional(repeat(prec.left(PRECEDENCE.COMMA_OPERATORS, seq($._comma_operator, prec(PRECEDENCE.COMMA_OPERATORS, with_or_without_brackets(rule)))))),
-    optional($._comma_operator), // in perl so far you could have this
-  ));
-}
-
-function spaceSeparated($, rule) {
-  return prec.left(PRECEDENCE.LOWEST, seq(
-    rule,
-    // optional($._any_whitespace),
-    optional(repeat(prec.left(PRECEDENCE.LOWEST, seq($._any_whitespace, prec(PRECEDENCE.LOWEST, rule))))),
-  ));
-}
-
 /**
  * Given a rule, returns back a rule with and without
  * brackets on them.
@@ -1893,33 +1878,6 @@ function with_brackets(rule) {
 
 function with_curly_brackets(rule) {
   return prec.left(PRECEDENCE.TERM, seq('{', rule, '}'));
-}
-
-// TODO: should come back to these inbuilt functions later
-// ref - https://perldoc.perl.org/functions
-// pop ARRAY
-function getInBuiltFunctionNames() {
-  return choice(
-        'abs', 'atan2', 'cos', 'exp', 'hex', 'int', 'log', 'oct', 'rand', 'sin', 'sqrt', 'srand',
-        'each', 'keys', 'pop', 'shift', 'values',
-        'splice',
-        'push', 'unshift', // getInBuiltArrayFunctionNames
-        // 'grep', 'map', 'sort', 'reverse', 'sort', 'unpack' // getInBuiltListFunctionNames
-  );
-}
-
-// push ARRAY,LIST 
-function getInBuiltArrayFunctionNames() {
-  return choice('push', 'unshift')
-}
-
-function getNamedBlockFunctionNames() {
-  return choice('eval', 'try', 'catch')
-}
-
-// grep BLOCK LIST 
-function getInBuiltListFunctionNames() {
-  return prec(PRECEDENCE.LOWEST, choice('grep', 'map', 'sort', 'reverse', 'sort', 'unpack'));
 }
 
 function getLValueRules($) {
@@ -1972,30 +1930,5 @@ function getHashKeySimpleLeft($) {
     $.hash_dereference,
     $.array_dereference,
     $.package_variable,
-  );
-}
-
-/**
- * Given a rule, returns back a choice of rule with and
- * without quotes surrounded by the rule.
- * 
- * $hash->{'romantic'} vs $hash->{romantic}
- * 
- * @param {any} rule the rule
- * @returns choice of rules
- */
-function with_or_without_quotes(rule) {
-  return choice(
-    rule,
-    seq('\'', rule, '\''),
-    seq('"', rule, '"'),
-  );
-}
-
-// TODO: move this to a custom scanner so that it matches - https://stackoverflow.com/questions/22492028/regex-that-start-and-end-with-same-letter
-// /([^a-z]).*\1/,
-function delimited_with_interpolation($) {
-  return choice(
-    
   );
 }
