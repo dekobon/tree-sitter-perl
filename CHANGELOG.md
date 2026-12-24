@@ -6,6 +6,8 @@
   Swift module to `DekobonTreeSitterPerl`, and move Go imports to
   `github.com/dekobon/tree-sitter-perl/v2/bindings/go`.
   See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
+- Recognize `and`, `not`, and dash-prefixed keys in hash subscripts and
+  before `=>`. Avoid quadratic parsing of repeated `-and =>` and `-not =>`.
 - Ship Python, Rust and Node packages under fork-specific names, with a
   WebAssembly parser, native Node binaries and six editor queries.
 - Avoid a scanner crash when a special variable starts with a non-ASCII

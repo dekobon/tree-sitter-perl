@@ -104,6 +104,10 @@ export default grammar({
     $._pod_content,
     $.data_not_for_compiler,
     $._automatic_semicolon,
+    // words that Perl quotes: and => 1, not => 1, -foo => 1 and $h{-foo}
+    $._keyword_before_comma,
+    $._dash_bareword_before_comma,
+    $._dash_bareword_in_subscript,
   ],
   
   extras: $ => [
@@ -666,6 +670,8 @@ export default grammar({
       $._dereference,
       $.length_expression,
       $.package_variable,
+      alias($._keyword_before_comma, $.keywords_in_hash_key),
+      alias($._dash_bareword_before_comma, $.dash_bareword),
 
       $.binary_expression,
       $.unary_expression,
@@ -1766,6 +1772,8 @@ export default grammar({
         'state',
         'for',
         'require',
+        'and',
+        'not',
       ),
     ),
 
@@ -1910,6 +1918,9 @@ function getLValueRules($) {
 function getHashKeyValues($) {
   return choice(
     $.keywords_in_hash_key,
+    alias($._dash_bareword_in_subscript, $.dash_bareword),
+    $.unary_expression,
+    $.array,
     $.call_expression_with_args_with_brackets,
     // $.call_expression_with_spaced_args,
     $._variables,

@@ -9,3 +9,7 @@ my $text = "hello";
 
 hello();
 # <- function.call
+
+my %h = (and => 1, -x => 2);
+#         ^ string
+#                   ^ string
