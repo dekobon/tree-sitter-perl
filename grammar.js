@@ -1898,6 +1898,7 @@ function with_curly_brackets(rule) {
 function getLValueRules($) {
   return choice(
     $._variables,
+    $.length_expression,
 
     $.array_ref,
     $.hash_ref,

@@ -4936,6 +4936,10 @@
             "named": true
           },
           {
+            "type": "length_expression",
+            "named": true
+          },
+          {
             "type": "method_invocation",
             "named": true
           },
@@ -5995,6 +5999,10 @@
             "named": true
           },
           {
+            "type": "length_expression",
+            "named": true
+          },
+          {
             "type": "method_invocation",
             "named": true
           },
@@ -6427,6 +6435,10 @@
           },
           {
             "type": "hash_variable",
+            "named": true
+          },
+          {
+            "type": "length_expression",
             "named": true
           },
           {

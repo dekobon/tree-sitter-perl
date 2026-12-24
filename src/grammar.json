@@ -5908,6 +5908,10 @@
                     },
                     {
                       "type": "SYMBOL",
+                      "name": "length_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "array_ref"
                     },
                     {
@@ -8622,6 +8626,10 @@
                 },
                 {
                   "type": "SYMBOL",
+                  "name": "length_expression"
+                },
+                {
+                  "type": "SYMBOL",
                   "name": "array_ref"
                 },
                 {
@@ -10188,6 +10196,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "_variables"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "length_expression"
                     },
                     {
                       "type": "SYMBOL",
