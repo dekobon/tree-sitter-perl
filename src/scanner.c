@@ -36,6 +36,9 @@ enum TokenType {
   POD_CONTENT,
   DATA_NOT_FOR_COMPILER,
   AUTOMATIC_SEMICOLON,
+  KEYWORD_BEFORE_COMMA,
+  DASH_BAREWORD_BEFORE_COMMA,
+  DASH_BAREWORD_IN_SUBSCRIPT,
 };
 
 // Reserve five snapshot bytes for the opening delimiter and scanner flags.
@@ -404,6 +407,83 @@ static bool isSpecialVariableIdentifier(TSLexer *lexer) {
     return true;
   }
   return false;
+}
+
+static bool is_file_test_letter(int32_t c) {
+  return c > 0 && c < 128 && strchr("rwxoRWXOezsfdlpSbctugkTBMAC", c);
+}
+
+// Perl quotes a word before `=>` and a word alone in a hash subscript, and
+// keeps a leading dash: `and => 1`, `-foo => 1`, `$h{-foo}`. The grammar
+// cannot tell these from the operators `and`, `not` and `-X`, so look ahead
+// for the two endings and leave everything else (`-f $file`, `-shift`,
+// `not $x`) to the ordinary rules.
+//
+// A single file test letter such as `-x` is quoted only when the ending is on
+// the same line; after a newline or a comment Perl reads a file test.
+static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+  const bool before_comma = valid_symbols[DASH_BAREWORD_BEFORE_COMMA];
+  const bool in_subscript = valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT];
+  const bool pending = scanner->pending_size != 0;
+  const bool dash = lexer->lookahead == '-';
+  if (dash) {
+    if (!before_comma && !in_subscript) return false;
+    advance(lexer);
+  }
+  const int32_t first = lexer->lookahead;
+  bool file_test = false;
+  if (dash) {
+    if (!(first >= 'a' && first <= 'z') && !(first >= 'A' && first <= 'Z') && first != '_') return false;
+    advance(lexer);
+    file_test = is_file_test_letter(first) && !is_identifier(lexer) && lexer->lookahead != ':';
+    for (;;) {
+      while (is_identifier(lexer)) advance(lexer);
+      if (lexer->lookahead != ':') break;
+      advance(lexer);
+      if (lexer->lookahead != ':') return false;
+      advance(lexer);
+      if (!is_identifier(lexer)) return false;
+    }
+  } else {
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA]) return false;
+    const char *word = first == 'a' ? "and" : "not";
+    while (*word) {
+      if (lexer->lookahead != *word++) return false;
+      advance(lexer);
+    }
+  }
+  lexer->mark_end(lexer);
+
+  for (;;) {
+    const int32_t c = lexer->lookahead;
+    if (c == ' ' || c == '\t') {
+      advance(lexer);
+    } else if (file_test || !c) {
+      break;
+    } else if (c == '#') {
+      while (lexer->lookahead && lexer->lookahead != '\n') advance(lexer);
+    } else if (iswspace(c) && !(pending && c == '\n')) {
+      advance(lexer);
+    } else {
+      break;
+    }
+  }
+
+  if (lexer->lookahead == '}') {
+    if (!dash || !in_subscript) return false;
+    lexer->result_symbol = DASH_BAREWORD_IN_SUBSCRIPT;
+    return true;
+  }
+  if (lexer->lookahead != '=') return false;
+  advance(lexer);
+  if (lexer->lookahead != '>') return false;
+  if (dash) {
+    if (!before_comma) return false;
+    lexer->result_symbol = DASH_BAREWORD_BEFORE_COMMA;
+  } else {
+    lexer->result_symbol = KEYWORD_BEFORE_COMMA;
+  }
+  return true;
 }
 
 static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
@@ -782,6 +862,15 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     lexer->mark_end(lexer);
     return true;
   }
+  if (valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_BEFORE_COMMA] ||
+      valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
+    // Do not cross the start of a pending heredoc body during lookahead.
+    while (iswspace(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
+    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n') {
+      return scan_autoquoted_word(scanner, lexer, valid_symbols);
+    }
+  }
+
   if (valid_symbols[AUTOMATIC_SEMICOLON]) {
     for (;;) {
       if (lexer->lookahead == '}'|| !lexer->lookahead) {

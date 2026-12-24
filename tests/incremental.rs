@@ -31,6 +31,16 @@ fn nested_quotes_and_recovery() {
 }
 
 #[test]
+fn edit_autoquoted_keys() {
+    // Appending x turns a keyword into an ordinary key, or a single-letter
+    // file-test spelling into a longer dash key.
+    check_edit("my $v = $h{and};\n", "{and");
+    check_edit("my $v = $r->{-x};\n", "{-x");
+    check_edit("my %h = (not => 1, -and => 2);\n", "-and");
+    check_edit("my %h = (not => 1, -and => 2);\n", "(not");
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

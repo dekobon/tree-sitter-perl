@@ -102,6 +102,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -346,6 +350,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -764,6 +772,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -1022,6 +1034,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -1067,6 +1083,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -1254,6 +1274,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -1753,6 +1777,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -1798,6 +1826,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -1988,6 +2020,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -2033,6 +2069,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -2223,6 +2263,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -2268,6 +2312,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -2490,6 +2538,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -3137,6 +3189,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -3182,6 +3238,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -3403,6 +3463,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -3448,6 +3512,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -3633,6 +3701,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -3678,6 +3750,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -3863,6 +3939,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -3908,6 +3988,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -4287,6 +4371,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -4534,6 +4622,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -4579,6 +4671,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -4878,6 +4974,10 @@
         "required": true,
         "types": [
           {
+            "type": "array",
+            "named": true
+          },
+          {
             "type": "array_access_variable",
             "named": true
           },
@@ -4891,6 +4991,10 @@
           },
           {
             "type": "call_expression_with_args_with_brackets",
+            "named": true
+          },
+          {
+            "type": "dash_bareword",
             "named": true
           },
           {
@@ -4975,6 +5079,10 @@
           },
           {
             "type": "typeglob",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
             "named": true
           }
         ]
@@ -5042,6 +5150,10 @@
         "required": true,
         "types": [
           {
+            "type": "array",
+            "named": true
+          },
+          {
             "type": "array_access_variable",
             "named": true
           },
@@ -5055,6 +5167,10 @@
           },
           {
             "type": "call_expression_with_args_with_brackets",
+            "named": true
+          },
+          {
+            "type": "dash_bareword",
             "named": true
           },
           {
@@ -5139,6 +5255,10 @@
           },
           {
             "type": "typeglob",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
             "named": true
           }
         ]
@@ -5214,6 +5334,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -5259,6 +5383,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -5446,6 +5574,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -5867,6 +5999,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -5916,6 +6052,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -6563,6 +6703,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -6608,6 +6752,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -6806,6 +6954,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -7056,6 +7208,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -7101,6 +7257,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -7301,6 +7461,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -7354,6 +7518,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -7570,6 +7738,10 @@
         },
         {
           "type": "command_qx_quoted",
+          "named": true
+        },
+        {
+          "type": "dash_bareword",
           "named": true
         },
         {
@@ -8125,6 +8297,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -8170,6 +8346,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -8355,6 +8535,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -8400,6 +8584,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -8599,6 +8787,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -8644,6 +8836,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -8845,6 +9041,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -8890,6 +9090,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -9168,6 +9372,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -9213,6 +9421,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -9574,6 +9786,10 @@
             "named": true
           },
           {
+            "type": "dash_bareword",
+            "named": true
+          },
+          {
             "type": "false",
             "named": true
           },
@@ -9619,6 +9835,10 @@
           },
           {
             "type": "integer",
+            "named": true
+          },
+          {
+            "type": "keywords_in_hash_key",
             "named": true
           },
           {
@@ -9947,6 +10167,10 @@
           "named": true
         },
         {
+          "type": "dash_bareword",
+          "named": true
+        },
+        {
           "type": "false",
           "named": true
         },
@@ -9996,6 +10220,10 @@
         },
         {
           "type": "integer",
+          "named": true
+        },
+        {
+          "type": "keywords_in_hash_key",
           "named": true
         },
         {
@@ -10821,6 +11049,10 @@
   {
     "type": "continue",
     "named": false
+  },
+  {
+    "type": "dash_bareword",
+    "named": true
   },
   {
     "type": "data_not_for_compiler",

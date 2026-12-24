@@ -3,6 +3,7 @@
 [(string_double_quoted) (string_single_quoted) (string_q_quoted)
  (string_qq_quoted) (word_list_qw) (heredoc_body_statement)] @string
 (escape_sequence) @escape
+[(keywords_in_hash_key) (dash_bareword)] @string
 (regex_pattern_content) @string.regexp
 [(scalar_variable) (array_variable) (hash_variable) (special_scalar_variable)] @variable
 (function_definition name: (identifier) @function)

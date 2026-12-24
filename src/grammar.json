@@ -3076,6 +3076,24 @@
             "name": "package_variable"
           },
           {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_keyword_before_comma"
+            },
+            "named": true,
+            "value": "keywords_in_hash_key"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_dash_bareword_before_comma"
+            },
+            "named": true,
+            "value": "dash_bareword"
+          },
+          {
             "type": "SYMBOL",
             "name": "binary_expression"
           },
@@ -8516,6 +8534,23 @@
                   "name": "keywords_in_hash_key"
                 },
                 {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_dash_bareword_in_subscript"
+                  },
+                  "named": true,
+                  "value": "dash_bareword"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "unary_expression"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "array"
+                },
+                {
                   "type": "SYMBOL",
                   "name": "call_expression_with_args_with_brackets"
                 },
@@ -8662,6 +8697,23 @@
                 {
                   "type": "SYMBOL",
                   "name": "keywords_in_hash_key"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_dash_bareword_in_subscript"
+                  },
+                  "named": true,
+                  "value": "dash_bareword"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "unary_expression"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "array"
                 },
                 {
                   "type": "SYMBOL",
@@ -10509,6 +10561,14 @@
           {
             "type": "STRING",
             "value": "require"
+          },
+          {
+            "type": "STRING",
+            "value": "and"
+          },
+          {
+            "type": "STRING",
+            "value": "not"
           }
         ]
       }
@@ -10787,6 +10847,18 @@
     {
       "type": "SYMBOL",
       "name": "_automatic_semicolon"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_keyword_before_comma"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_dash_bareword_before_comma"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_dash_bareword_in_subscript"
     }
   ],
   "inline": [

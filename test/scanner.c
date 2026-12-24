@@ -17,7 +17,7 @@ static void next_char(TSLexer *lexer, bool skip) {
 static void mark(TSLexer *lexer) { (void)lexer; }
 
 static int token(Scanner *scanner, enum TokenType expected, const char *text) {
-  bool valid[AUTOMATIC_SEMICOLON + 1] = {0};
+  bool valid[DASH_BAREWORD_IN_SUBSCRIPT + 1] = {0};
   valid[expected] = true;
   Input input = {.lexer = {.advance = next_char, .mark_end = mark}, .next = text};
   next_char(&input.lexer, false);
@@ -54,7 +54,7 @@ int main(void) {
   assert(token(&restored, HEREDOC_CONTENT, "$x") == -1);
   Input line = {.lexer = {.advance = next_char, .mark_end = mark}, .next = "some text $x"};
   next_char(&line.lexer, false);
-  const bool content[] = {[HEREDOC_CONTENT] = true, [AUTOMATIC_SEMICOLON] = false};
+  const bool content[DASH_BAREWORD_IN_SUBSCRIPT + 1] = {[HEREDOC_CONTENT] = true};
   assert(scan(&restored, &line.lexer, content));
   assert(line.lexer.lookahead == '$');
   assert(token(&restored, HEREDOC_CONTENT, "\n B") == HEREDOC_CONTENT);
@@ -76,6 +76,61 @@ int main(void) {
   assert(token(&restored, IMAGINARY_HEREDOC_START, name) == IMAGINARY_HEREDOC_START);
   assert(token(&restored, HEREDOC_CONTENT, name) == HEREDOC_END_IDENTIFIER);
   assert(serialize(&restored, state) == 0);
+
+  // Autoquoted words: a word before `=>` or alone in a subscript is a string.
+  deserialize(&scanner, NULL, 0);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo => 1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, " -foo=>1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-Foo::Bar =>") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-and =>") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo\n=> 1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo # c\n=> 1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-x => 1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-x\n=> 1") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-x # c\n=> 1") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-f $file") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo($x)") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo }") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-1 =>") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "- foo =>") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo: =>") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo == 1") == -1);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo}") == DASH_BAREWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, " -x }") == DASH_BAREWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo\n}") == DASH_BAREWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo # c\n}") == DASH_BAREWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-x\n}") == -1);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-e $f}") == -1);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, " not=>1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and\n=> 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not # c\n=> 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and $x") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and, 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not, 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not($x)") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "android =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "nothing =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foo =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and::x =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "-and =>") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and }") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo") == -1);
+  assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo =") == -1);
+  assert(token(&scanner, DASH_BAREWORD_IN_SUBSCRIPT, "-foo") == -1);
+  assert(serialize(&scanner, state) == 0);
+
+  // A pending heredoc body starts at the next newline, so a lookahead must
+  // stop there instead of reading body text as the end of a key.
+  const char pending[] = {0, 0, 0, 0, 0, 5, 0, 0, 'A', 1};
+  deserialize(&restored, pending, sizeof(pending));
+  assert(restored.pending_size == 5);
+  assert(token(&restored, DASH_BAREWORD_BEFORE_COMMA, "-foo =>1") == DASH_BAREWORD_BEFORE_COMMA);
+  assert(token(&restored, DASH_BAREWORD_BEFORE_COMMA, "-foo\n=> 1") == -1);
+  assert(token(&restored, KEYWORD_BEFORE_COMMA, "and\n=> 1") == -1);
+  assert(token(&restored, DASH_BAREWORD_IN_SUBSCRIPT, "-foo\n}") == -1);
 
   // Check the multi-byte path independently of the locale's iswalnum rules.
   const char snapshot[] = {0, 0, 0, 0, 2, 5, 0, 0, '\xC4', 1};

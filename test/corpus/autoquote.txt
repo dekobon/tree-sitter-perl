@@ -1,0 +1,501 @@
+============================================================
+file tests as subscript expressions versus a dash key
+============================================================
+
+$h{-x};
+$h{(-x $file)};
+$h{-e $file};
+$h{-x$file};
+
+---
+
+(source_file
+  (hash_access_variable_simple (scalar_variable) (dash_bareword))
+  (hash_access_variable_simple (scalar_variable)
+    (array (unary_expression (file_handle_operator (scalar_variable)))))
+  (hash_access_variable_simple (scalar_variable)
+    (unary_expression (file_handle_operator (scalar_variable))))
+  (hash_access_variable_simple (scalar_variable)
+    (unary_expression (file_handle_operator (scalar_variable)))))
+
+============================================================
+autoquoted and and not in hash subscripts
+============================================================
+
+$h{and};
+$h{ and };
+$h{not};
+$h{ not };
+$r->{and};
+$r->{not};
+$h{a}{and}{not};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable
+    (scalar_variable)
+    (arrow_operator)
+    (keywords_in_hash_key))
+  (hash_access_variable
+    (scalar_variable)
+    (arrow_operator)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (hash_access_variable_simple
+      (hash_access_variable_simple
+        (scalar_variable)
+        (identifier))
+      (keywords_in_hash_key))
+    (keywords_in_hash_key)))
+
+============================================================
+autoquoted and and not before a fat comma
+============================================================
+
+my %h = (and => 1, not => 2);
+my $r = { and => 1, not => 2 };
+f(x => 1, and => 2, not => 3);
+(and
+  => 1);
+(not # comment
+  => 2);
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (hash_variable))
+    (array
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (hash_ref
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      (identifier))
+    (array
+      (call_expression_with_bareword
+        (identifier))
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (array
+    (keywords_in_hash_key)
+    (comments)
+    (fat_comma)
+    (integer)))
+
+============================================================
+repeated and and not before fat commas
+============================================================
+
+(and => and => 1);
+(not => not => 1);
+(and => not => and => not => 1);
+$x = and => and => 1;
+$x = not => 1;
+
+---
+
+(source_file
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (binary_expression
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (fat_comma)
+  (keywords_in_hash_key)
+  (fat_comma)
+  (integer)
+  (binary_expression
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (fat_comma)
+  (integer))
+
+============================================================
+dash barewords in hash subscripts
+============================================================
+
+$h{-foo};
+$h{ -foo };
+$h{-Foo::Bar};
+$h{-and};
+$h{-not};
+$r->{-foo};
+$h{-x}{-y};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable
+    (scalar_variable)
+    (arrow_operator)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (hash_access_variable_simple
+      (scalar_variable)
+      (dash_bareword))
+    (dash_bareword)))
+
+============================================================
+dash barewords before a fat comma
+============================================================
+
+my %h = (-text => 1, -foo_bar => 2, -and => 3, -not => 4);
+f(-text => 1);
+(-Foo::Bar => 1);
+(-foo
+  => 1);
+(-foo # comment
+  => 1);
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (hash_variable))
+    (array
+      (dash_bareword)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (dash_bareword)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (dash_bareword)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (dash_bareword)
+      (fat_comma)
+      (integer)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      (identifier))
+    (array
+      (dash_bareword)
+      (fat_comma)
+      (integer)))
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (array
+    (dash_bareword)
+    (comments)
+    (fat_comma)
+    (integer)))
+
+============================================================
+repeated dash barewords before fat commas
+============================================================
+
+$x = -and => -and => 1;
+(-not => -and => -x => 1);
+(-foo => -bar => -baz => 1);
+
+---
+
+(source_file
+  (binary_expression
+    (scalar_variable)
+    (dash_bareword))
+  (fat_comma)
+  (dash_bareword)
+  (fat_comma)
+  (integer)
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (dash_bareword)
+    (fat_comma)
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (dash_bareword)
+    (fat_comma)
+    (dash_bareword)
+    (fat_comma)
+    (integer)))
+
+============================================================
+single letter file test letters as autoquoted keys
+============================================================
+
+$h{-x};
+$h{ -e };
+(-x => 4);
+(-e => 1, -d => 2);
+f(-s => 1);
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (dash_bareword))
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (array
+    (dash_bareword)
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      (identifier))
+    (array
+      (dash_bareword)
+      (fat_comma)
+      (integer))))
+
+============================================================
+dash bareword with a heredoc on the same line
+============================================================
+
+print <<EOT, -foo => 1;
+-x
+EOT
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      (identifier))
+    (arguments
+      (heredoc_initializer
+        (heredoc_start_identifier))
+      (normal_comma)
+      (dash_bareword)
+      (fat_comma)
+      (integer)))
+  (heredoc_body_statement
+    (heredoc_end_identifier)))
+
+============================================================
+file tests stay operators
+============================================================
+
+-f $file;
+-e$file;
+-d "/tmp";
+-d _;
+-s $file > 10;
+if (-e $x) { 1 }
+
+---
+
+(source_file
+  (unary_expression
+    (file_handle_operator
+      (scalar_variable)))
+  (unary_expression
+    (file_handle_operator
+      (scalar_variable)))
+  (unary_expression
+    (file_handle_operator
+      (string_double_quoted)))
+  (unary_expression
+    (file_handle_operator
+      (call_expression_with_bareword
+        (identifier))))
+  (unary_expression
+    (file_handle_operator
+      (binary_expression
+        (scalar_variable)
+        (integer))))
+  (if_statement
+    (array
+      (unary_expression
+        (file_handle_operator
+          (scalar_variable))))
+    (block
+      (integer))))
+
+============================================================
+dash words that are not autoquoted stay operators
+============================================================
+
+-shift;
+-foo($x);
+$x - foo;
+$x -foo;
+$a-x => 1;
+
+---
+
+(source_file
+  (unary_expression
+    (file_handle_operator
+      (call_expression_with_bareword
+        (identifier))))
+  (unary_expression
+    (file_handle_operator
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          (identifier))
+        (array
+          (scalar_variable)))))
+  (binary_expression
+    (scalar_variable)
+    (call_expression_with_bareword
+      (identifier)))
+  (binary_expression
+    (scalar_variable)
+    (call_expression_with_bareword
+      (identifier)))
+  (binary_expression
+    (scalar_variable)
+    (call_expression_with_bareword
+      (identifier)))
+  (fat_comma)
+  (integer))
+
+============================================================
+and and not stay operators
+============================================================
+
+$a and $b;
+$a and not $b;
+not $a;
+not($a);
+not -e $f;
+$a and -e $f;
+$a and -x => 1;
+print "x" if not $y;
+
+---
+
+(source_file
+  (unary_expression
+    (scalar_variable)
+    (scalar_variable))
+  (unary_expression
+    (scalar_variable)
+    (unary_expression
+      (scalar_variable)))
+  (unary_expression
+    (scalar_variable))
+  (unary_expression
+    (array
+      (scalar_variable)))
+  (unary_expression
+    (unary_expression
+      (file_handle_operator
+        (scalar_variable))))
+  (unary_expression
+    (scalar_variable)
+    (unary_expression
+      (file_handle_operator
+        (scalar_variable))))
+  (unary_expression
+    (scalar_variable)
+    (dash_bareword))
+  (fat_comma)
+  (integer)
+  (single_line_statement
+    (call_expression_with_spaced_args
+      (call_expression_with_bareword
+        (identifier))
+      (arguments
+        (string_double_quoted)))
+    (if_simple_statement
+      (arguments
+        (unary_expression
+          (scalar_variable))))))
