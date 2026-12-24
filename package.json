@@ -11,7 +11,7 @@
     "install": "node-gyp-build",
     "pre-build": "npm run prebuildify",
     "build": "tree-sitter generate && node-gyp build",
-    "build-wasm": "tree-sitter build -w",
+    "build-wasm": "tree-sitter build -w -o dekobon-tree-sitter-perl.wasm && node test/wasm.mjs",
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
     "example": "tree-sitter parse examples/* --quiet --stat",
@@ -25,12 +25,15 @@
   "files": [
     "grammar.js",
     "tree-sitter.json",
+    "dekobon-tree-sitter-perl.wasm",
     "binding.gyp",
     "bindings/c/native/*.c",
     "bindings/c/native/*.h",
-    "prebuilds/**",
-    "bindings/node/*",
-    "queries/*",
+    "prebuilds/*/*.node",
+    "bindings/node/*.js",
+    "bindings/node/*.ts",
+    "bindings/node/*.cc",
+    "queries/*.scm",
     "src/*.c",
     "src/*.json",
     "src/tree_sitter/*.h"
@@ -49,6 +52,7 @@
   "devDependencies": {
     "node-gyp": "^13.2.0",
     "prebuildify": "^6.0.1",
-    "tree-sitter-cli": "^0.27.3"
+    "tree-sitter-cli": "^0.27.3",
+    "web-tree-sitter": "0.27.3"
   }
 }
