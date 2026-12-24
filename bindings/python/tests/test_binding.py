@@ -1,14 +1,16 @@
 import unittest
 from importlib.resources import files
 
-from tree_sitter import Language, Parser, Query, QueryCursor
-
 import dekobon_tree_sitter_perl as perl
 from dekobon_tree_sitter_perl import queries
 
+from tree_sitter import Language, Parser, Query, QueryCursor
+
 
 class TestPerl(unittest.TestCase):
-    def assert_highlights(self, source, expected):
+    def assert_highlights(
+        self, source: bytes, expected: dict[str, list[tuple[int, int]]]
+    ) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(source).root_node
         self.assertFalse(root.has_error, str(root))
@@ -26,7 +28,11 @@ class TestPerl(unittest.TestCase):
             [(name, span) for name, spans in expected.items() for span in spans],
         )
 
-    def test_loop_keywords_as_keys(self):
+    def test_loop_keywords_as_keys(self) -> None:
+        self.assert_highlights(
+            b"%h = (foreach::test() => 1);",
+            {"function.call": [(15, 19)], "string": [], "keyword": []},
+        )
         self.assert_highlights(
             b"%h = (for => 1, foreach => 2); $h{for}; $h{foreach};",
             {
@@ -40,14 +46,14 @@ class TestPerl(unittest.TestCase):
             {"keyword": [(0, 3), (12, 19), (30, 33), (40, 47)], "string": []},
         )
 
-    def test_postfix_last_index(self):
+    def test_postfix_last_index(self) -> None:
         self.assert_highlights(
             b"my $n = $arrayref->$#*; print 1;",
             {"comment": [], "function.call": [(24, 29)], "number": [(30, 31)]},
         )
         self.assert_highlights(b"$r->$#*; # real", {"comment": [(9, 15)]})
 
-    def test_braced_scalar_references(self):
+    def test_braced_scalar_references(self) -> None:
         self.assert_highlights(
             b'print "$^ $~ $^W";', {"variable": [(7, 9), (10, 12), (13, 16)]},
         )
@@ -56,7 +62,7 @@ class TestPerl(unittest.TestCase):
             {"variable": [(2, 4), (16, 20)]},
         )
 
-    def test_braced_interpolation(self):
+    def test_braced_interpolation(self) -> None:
         self.assert_highlights(
             b'my $x = "${var1}!"; print 1;',
             {"variable": [(3, 5), (9, 16)], "function.call": [(20, 25)]},
@@ -69,13 +75,13 @@ class TestPerl(unittest.TestCase):
             {"variable": [(3, 15), (22, 30), (37, 50)]},
         )
 
-    def test_nested_interpolation(self):
+    def test_nested_interpolation(self) -> None:
         self.assert_highlights(
             b'print "{ $x }", qq{ { $x } }, qq!{ $x }!;',
             {"variable": [(9, 11), (22, 24), (35, 37)]},
         )
 
-    def test_queries(self):
+    def test_queries(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(
             b"sub hello { my $x = 10; return $x; }\nhello();\n=pod\ntext\n=cut\n"
@@ -92,9 +98,9 @@ class TestPerl(unittest.TestCase):
             with self.subTest(name=name):
                 source = files(queries).joinpath(f"{name}.scm").read_text(encoding="utf-8")
                 captures = QueryCursor(Query(language, source)).captures(root)
-                self.assertTrue(any(n.text.startswith(text) for n in captures[capture]))
+                self.assertTrue(any((n.text or b"").startswith(text) for n in captures[capture]))
 
-    def test_list_declarations(self):
+    def test_list_declarations(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(
             b"my ($x, $y, @rest) = @_; state ($a, $b) = (1, 2); our ($pkg, $other);"
@@ -107,7 +113,7 @@ class TestPerl(unittest.TestCase):
             [b"$x", b"$y", b"@rest", b"$a", b"$b"],
         )
 
-    def test_heredoc(self):
+    def test_heredoc(self) -> None:
         parser = Parser(Language(perl.language()))
         root = parser.parse(b"print <<EOF;\nhello\nEOF\n").root_node
         self.assertFalse(root.has_error, str(root))

@@ -82,3 +82,23 @@ my $v = ${$ref};
   (binary_expression
     variable: (variable_declaration (scope) variable_name: (scalar_variable))
     variable: (scalar_dereference (scalar_variable))))
+
+=================================================
+Braced scalar names and expressions starting with a name
+=================================================
+
+"${_name}suffix ${foo()} ${var->method()}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation (scalar_variable))
+    (interpolation
+      (scalar_dereference
+        (call_expression_with_args_with_brackets
+          (call_expression_with_bareword (identifier))
+          (array))))
+    (interpolation
+      (scalar_dereference
+        (method_invocation (identifier) (arrow_operator) (identifier) (parenthesized_argument))))))
