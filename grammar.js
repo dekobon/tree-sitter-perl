@@ -1771,6 +1771,7 @@ export default grammar({
         'sub',
         'state',
         'for',
+        'foreach',
         'require',
         'and',
         'not',

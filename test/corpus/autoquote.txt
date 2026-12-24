@@ -514,3 +514,69 @@ print "x" if not $y;
       (arguments
         (unary_expression
           (scalar_variable))))))
+
+============================================================
+autoquoted for and foreach keys versus loops and modifiers
+============================================================
+
+my %h = (for => 1, foreach => 2);
+$h{for};
+$h{foreach};
+for (;;) { 1; }
+foreach (;;) { 1; }
+for my $x (@xs) { $x; }
+foreach my $x (@xs) { $x; }
+$x for @xs;
+$x foreach @xs;
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (hash_variable))
+    (array
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (for_statement_1
+    (block
+      (integer)))
+  (for_statement_1
+    (block
+      (integer)))
+  (for_statement_2
+    (scope)
+    (scalar_variable)
+    (array
+      (array_variable))
+    (block
+      (scalar_variable)))
+  (for_statement_2
+    (scope)
+    (scalar_variable)
+    (array
+      (array_variable))
+    (block
+      (scalar_variable)))
+  (single_line_statement
+    (scalar_variable)
+    (for_simple_statement
+      (arguments
+        (array_variable))))
+  (single_line_statement
+    (scalar_variable)
+    (for_simple_statement
+      (arguments
+        (array_variable)))))

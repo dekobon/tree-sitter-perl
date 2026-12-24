@@ -32,6 +32,8 @@ fn nested_quotes_and_recovery() {
 
 #[test]
 fn edit_autoquoted_keys() {
+    check_replacement("my %h = (for => 1);", "for", "foreach");
+    check_replacement("$h{foreach};", "foreach", "for");
     // Appending x turns a keyword into an ordinary key, or a single-letter
     // file-test spelling into a longer dash key.
     check_edit("my $v = $h{and};\n", "{and");

@@ -10568,6 +10568,10 @@
           },
           {
             "type": "STRING",
+            "value": "foreach"
+          },
+          {
+            "type": "STRING",
             "value": "require"
           },
           {

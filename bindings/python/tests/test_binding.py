@@ -8,6 +8,38 @@ from dekobon_tree_sitter_perl import queries
 
 
 class TestPerl(unittest.TestCase):
+    def assert_highlights(self, source, expected):
+        language = Language(perl.language())
+        root = Parser(language).parse(source).root_node
+        self.assertFalse(root.has_error, str(root))
+        query = files(queries).joinpath("highlights.scm").read_text(encoding="utf-8")
+        # Keep every match so conflicting captures on the same span are visible.
+        matches = QueryCursor(Query(language, query)).matches(root)
+        self.assertCountEqual(
+            [
+                (name, node.byte_range)
+                for _, groups in matches
+                for name, nodes in groups.items()
+                if name in expected
+                for node in nodes
+            ],
+            [(name, span) for name, spans in expected.items() for span in spans],
+        )
+
+    def test_loop_keywords_as_keys(self):
+        self.assert_highlights(
+            b"%h = (for => 1, foreach => 2); $h{for}; $h{foreach};",
+            {
+                "string": [(6, 9), (16, 23), (34, 37), (43, 50)],
+                "keyword": [],
+                "function.call": [],
+            },
+        )
+        self.assert_highlights(
+            b"for (@a) {} foreach (@a) {} 1 for @a; 1 foreach @a;",
+            {"keyword": [(0, 3), (12, 19), (30, 33), (40, 47)], "string": []},
+        )
+
     def test_queries(self):
         language = Language(perl.language())
         root = Parser(language).parse(

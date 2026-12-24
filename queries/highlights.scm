@@ -10,4 +10,7 @@
 (call_expression_with_bareword function_name: (identifier) @function.call)
 (package_name) @module
 [(scope) "sub" "package" "require" "use" "no" "return" "if" "elsif"
- "else" "unless" "for" "foreach" "while" "until" "next" "last" "redo"] @keyword
+ "else" "unless" "while" "until" "next" "last" "redo"] @keyword
+(for_statement_1 ["for" "foreach"] @keyword)
+(for_statement_2 ["for" "foreach"] @keyword)
+(for_simple_statement ["for" "foreach"] @keyword)
