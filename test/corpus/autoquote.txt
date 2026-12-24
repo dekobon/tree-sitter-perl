@@ -1,4 +1,19 @@
 ============================================================
+subtraction inside subscripts keeps its left operand
+============================================================
+
+$h{1-foo};
+$h{$x-bar};
+
+---
+
+(source_file
+  (hash_access_variable_simple (scalar_variable)
+    (binary_expression (integer) (call_expression_with_bareword (identifier))))
+  (hash_access_variable_simple (scalar_variable)
+    (binary_expression (scalar_variable) (call_expression_with_bareword (identifier)))))
+
+============================================================
 file tests as subscript expressions versus a dash key
 ============================================================
 

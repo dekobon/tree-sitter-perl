@@ -38,6 +38,13 @@ fn edit_autoquoted_keys() {
     check_edit("my $v = $r->{-x};\n", "{-x");
     check_edit("my %h = (not => 1, -and => 2);\n", "-and");
     check_edit("my %h = (not => 1, -and => 2);\n", "(not");
+    // Editing outside the token must invalidate its lookahead or left context.
+    check_replacement("$h{-foo};", "{-foo", "{1-foo");
+    check_replacement("$h{1-foo};", "1-foo", "-foo");
+    check_replacement("$h{-x};", "}", " $file}");
+    check_replacement("$h{-x $file};", " $file", "");
+    check_replacement("(not => 1);", "=>", "");
+    check_replacement("(not 1);", " 1", " => 1");
 }
 
 #[test]
