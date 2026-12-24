@@ -1,0 +1,13 @@
+# Changelog
+
+## [2.0.0]
+
+- **Breaking:** namespace native symbols, headers and libraries, rename the
+  Swift module to `DekobonTreeSitterPerl`, and move Go imports to
+  `github.com/dekobon/tree-sitter-perl/v2/bindings/go`.
+  See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
+- Ship Python, Rust and Node packages under fork-specific names, with a
+  WebAssembly parser, native Node binaries and six editor queries.
+- Support `require` expressions, preserve queued heredocs across edits,
+  distinguish completed heredocs from shifts, and scan nested delimiters
+  iteratively. Thanks to the upstream maintainers and contributors.

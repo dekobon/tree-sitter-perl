@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a parser, editor query or binding regression
+body:
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal Perl source or consumer example
+      description: Remove private data and include the exact command used.
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result
+      description: Include the parse tree, captures or installation error.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Revision, binding, runtime and platform
+    validations: {required: true}

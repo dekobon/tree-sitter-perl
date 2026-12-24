@@ -1,0 +1,9 @@
+name: Feature request
+description: Suggest Perl syntax, editor or packaging improvements
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case and expected behavior
+      description: Include a small example, relevant Perl version and documentation link.
+    validations: {required: true}
