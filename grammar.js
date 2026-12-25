@@ -1621,7 +1621,10 @@ export default grammar({
 
     special_scalar_variable: $ => prec.right(PRECEDENCE.TERM, seq(
       // An empty name would steal the sigil from ${...} dereferences.
-      '$', with_or_without_curly_brackets(/[!"#$%&'()*+,-./0123456789:;<=>?@\]\[\\^_`|~]/),
+      '$', choice(
+        with_or_without_curly_brackets(/[!"#$%&'()*+,-./0123456789:;<=>?@\]\[\\^_`|~]/),
+        /\{\^[A-Z_][A-Z_0-9]*\}/,
+      ),
     )),
 
     scalar_variable: $ => prec.left(PRECEDENCE.TERM, choice(
@@ -1773,6 +1776,8 @@ export default grammar({
       prec.right(PRECEDENCE.TERM, seq('$#', choice(
         with_curly_brackets($._expression),
         with_or_without_curly_brackets($.identifier),
+        $.scalar_variable,
+        $.scalar_dereference,
       ))),
       prec.left(PRECEDENCE.ARROW_OPERATOR, seq(
         field('array_reference', getLValueRules($)), $.arrow_operator, $.array_last_index,

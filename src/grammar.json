@@ -8193,29 +8193,38 @@
             "type": "CHOICE",
             "members": [
               {
-                "type": "PATTERN",
-                "value": "[!\"#$%&'()*+,-./0123456789:;<=>?@\\]\\[\\\\^_`|~]"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "PATTERN",
+                    "value": "[!\"#$%&'()*+,-./0123456789:;<=>?@\\]\\[\\\\^_`|~]"
+                  },
+                  {
+                    "type": "PREC_LEFT",
+                    "value": 100,
+                    "content": {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": "{"
+                        },
+                        {
+                          "type": "PATTERN",
+                          "value": "[!\"#$%&'()*+,-./0123456789:;<=>?@\\]\\[\\\\^_`|~]"
+                        },
+                        {
+                          "type": "STRING",
+                          "value": "}"
+                        }
+                      ]
+                    }
+                  }
+                ]
               },
               {
-                "type": "PREC_LEFT",
-                "value": 100,
-                "content": {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "{"
-                    },
-                    {
-                      "type": "PATTERN",
-                      "value": "[!\"#$%&'()*+,-./0123456789:;<=>?@\\]\\[\\\\^_`|~]"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "}"
-                    }
-                  ]
-                }
+                "type": "PATTERN",
+                "value": "\\{\\^[A-Z_][A-Z_0-9]*\\}"
               }
             ]
           }
@@ -10672,6 +10681,14 @@
                         }
                       }
                     ]
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "scalar_variable"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "scalar_dereference"
                   }
                 ]
               }

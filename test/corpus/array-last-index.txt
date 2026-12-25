@@ -109,3 +109,23 @@ $r->$#*->$#*;
       (array_last_index))
     (arrow_operator)
     (array_last_index)))
+
+==================
+Array last index through an unbraced reference
+==================
+$#$ref;
+$#$$ref;
+$#{$ref};
+$#array;
+---
+
+(source_file
+  (length_expression
+    (scalar_variable))
+  (length_expression
+    (scalar_dereference
+      (scalar_variable)))
+  (length_expression
+    (scalar_variable))
+  (length_expression
+    (identifier)))

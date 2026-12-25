@@ -90,6 +90,19 @@ static void run_with_spaces(TSLexer *lexer) {
     advance(lexer);
 }
 
+// Perl allows comments between the parts of s{...}{...} and tr{...}{...},
+// but a `#` right after the closing bracket starts a new delimiter.
+static void run_over_spaces_and_comments(TSLexer *lexer) {
+  if (!iswspace(lexer->lookahead))
+    return;
+  run_over_spaces(lexer);
+  while (lexer->lookahead == '#') {
+    while (lexer->lookahead && lexer->lookahead != '\n')
+      skip(lexer);
+    run_over_spaces(lexer);
+  }
+}
+
 static bool is_identifier(TSLexer *lexer) {
   return (iswalnum(lexer->lookahead) || lexer->lookahead == '_');
 }
@@ -310,7 +323,7 @@ static bool process_separator_delimiter(Scanner *scanner, TSLexer *lexer, enum T
 
     // if delimiter is {}, (), <>, []
     if (scanner->is_delimiter_enclosing) {
-      run_over_spaces(lexer);
+      run_over_spaces_and_comments(lexer);
 
       if (lexer->lookahead == scanner->start_delimiter_char) {
         lexer->result_symbol = separator_token;

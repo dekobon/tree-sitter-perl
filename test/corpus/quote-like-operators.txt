@@ -594,3 +594,28 @@ $x =~ s{a{b}}{c{d}}g;
       (separator_delimiter)
       (end_delimiter)
       (regex_option_for_substitution))))
+
+==================
+Comments between bracketed substitution parts
+==================
+$x =~ s{a} # comment
+  # another
+  {b};
+$x =~ tr{a} # comment
+  {z};
+---
+
+(source_file
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (substitution_pattern_s
+      (start_delimiter)
+      (regex_pattern_content)
+      (separator_delimiter)
+      (end_delimiter)))
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (transliteration_tr_or_y
+      (start_delimiter)
+      (separator_delimiter)
+      (end_delimiter))))
