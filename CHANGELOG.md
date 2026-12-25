@@ -6,6 +6,10 @@
   Swift module to `DekobonTreeSitterPerl`, and move Go imports to
   `github.com/dekobon/tree-sitter-perl/v2/bindings/go`.
   See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
+- Parse `$#$ref`, braced caret variables like `${^TAINT}`, and comments
+  between the parts of `s{...}{...}` and `tr{...}{...}`.
+- Highlight auto-quoted `sub` and `require` as strings. Define `for`
+  loop variables and signature parameters in `locals.scm`.
 - Highlight auto-quoted `for` and `foreach` as strings while preserving loop
   keyword highlighting ([#14](https://github.com/dekobon/tree-sitter-perl/issues/14)).
 - Recognize the postfix last-index operator `->$#*` without hiding trailing code
