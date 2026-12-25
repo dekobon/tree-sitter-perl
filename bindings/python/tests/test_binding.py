@@ -75,6 +75,12 @@ class TestPerl(unittest.TestCase):
             {"variable": [(3, 15), (22, 30), (37, 50)]},
         )
 
+    def test_nested_interpolation(self) -> None:
+        self.assert_highlights(
+            b'print "{ $x }", qq{ { $x } }, qq!{ $x }!;',
+            {"variable": [(9, 11), (22, 24), (35, 37)]},
+        )
+
     def test_queries(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(

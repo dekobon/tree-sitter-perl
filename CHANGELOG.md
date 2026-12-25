@@ -14,6 +14,8 @@
   ([#12](https://github.com/dekobon/tree-sitter-perl/issues/12)).
 - Highlight the full variable in braced string interpolation
   ([#11](https://github.com/dekobon/tree-sitter-perl/issues/11)).
+- Preserve interpolation inside nested paired `qq` delimiters
+  ([#13](https://github.com/dekobon/tree-sitter-perl/issues/13)).
 - Recognize `and`, `not`, and dash-prefixed keys in hash subscripts and
   before `=>`. Avoid quadratic parsing of repeated `-and =>` and `-not =>`.
 - Ship Python, Rust and Node packages under fork-specific names, with a

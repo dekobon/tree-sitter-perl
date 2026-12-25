@@ -39,20 +39,34 @@ enum TokenType {
   KEYWORD_BEFORE_COMMA,
   DASH_BAREWORD_BEFORE_COMMA,
   DASH_BAREWORD_IN_SUBSCRIPT,
+  QQ_DELIMITER_VARIABLE,
   EXTERNAL_TOKEN_COUNT,
 };
 
-// Reserve five snapshot bytes for the opening delimiter and scanner flags.
+// Reserve five snapshot bytes for the delimiter and scanner flags.
 // Each pending heredoc is one record: two length bytes, flags, then the name.
 enum { SNAPSHOT_HEADER = 5, HEREDOC_HEADER = 3, INTERPOLATE = 1, INDENT = 2 };
+
+// The low two bits of the flags byte record the separator and heredoc body.
+// The high bit indicates another saved delimiter before the heredoc records.
+// The remaining bits hold 1 + the index of a paired opener in PAIRED_OPENERS,
+// or zero for unpaired delimiters. The four data bytes store the nesting depth
+// for paired delimiters and the full code point for unpaired delimiters.
+enum { SEPARATOR_PARSED = 1, IN_HEREDOC_BODY = 2, OPENER_SHIFT = 2, HAS_PARENT = 128 };
+static const int32_t PAIRED_OPENERS[] = {'(', '<', '[', '{'};
+enum { PAIRED_OPENER_COUNT = sizeof(PAIRED_OPENERS) / sizeof(PAIRED_OPENERS[0]) };
 
 typedef struct {
   int32_t start_delimiter_char;
   int32_t end_delimiter_char;
+  // Unclosed paired openers inside the current qq string: qq{a {b
+  uint32_t depth;
   bool is_separator_delimiter_parsed;
   bool is_delimiter_enclosing;
   bool in_heredoc_body;
   unsigned pending_size;
+  // Saved quote contexts grow from the other end of the heredoc buffer.
+  unsigned parent_size;
   uint8_t pending[TREE_SITTER_SERIALIZATION_BUFFER_SIZE - SNAPSHOT_HEADER];
 } Scanner;
 
@@ -150,9 +164,47 @@ static bool scan_nested_delimiters(Scanner *scanner, TSLexer *lexer, enum TokenT
   return false;
 }
 
+static void set_end_delimiter(Scanner *scanner, int32_t start_delimiter);
+
+static void save_delimiter(const Scanner *scanner, uint8_t *header) {
+  unsigned tag = 0;
+  while (tag < PAIRED_OPENER_COUNT && PAIRED_OPENERS[tag] != scanner->start_delimiter_char) tag++;
+  tag = tag < PAIRED_OPENER_COUNT ? tag + 1 : 0;
+  if (tag) {
+    memcpy(header, &scanner->depth, sizeof(uint32_t));
+  } else {
+    memcpy(header, &scanner->start_delimiter_char, sizeof(int32_t));
+  }
+  header[4] = (scanner->is_separator_delimiter_parsed ? SEPARATOR_PARSED : 0) |
+              (scanner->parent_size ? HAS_PARENT : 0) | (tag << OPENER_SHIFT);
+}
+
+static unsigned opener_tag(const uint8_t *header) {
+  return (header[4] & ~HAS_PARENT) >> OPENER_SHIFT;
+}
+
+static void restore_delimiter(Scanner *scanner, const uint8_t *header) {
+  unsigned tag = opener_tag(header);
+  if (tag) {
+    scanner->start_delimiter_char = PAIRED_OPENERS[tag - 1];
+    memcpy(&scanner->depth, header, sizeof(uint32_t));
+  } else {
+    memcpy(&scanner->start_delimiter_char, header, sizeof(int32_t));
+    scanner->depth = 0;
+  }
+  set_end_delimiter(scanner, scanner->start_delimiter_char);
+  scanner->is_separator_delimiter_parsed = header[4] & SEPARATOR_PARSED;
+}
+
 static void clear_delimiter(Scanner *scanner) {
+  if (scanner->parent_size) {
+    restore_delimiter(scanner, scanner->pending + sizeof(scanner->pending) - scanner->parent_size);
+    scanner->parent_size -= SNAPSHOT_HEADER;
+    return;
+  }
   scanner->start_delimiter_char = 0;
   scanner->end_delimiter_char = 0;
+  scanner->depth = 0;
   scanner->is_separator_delimiter_parsed = false;
   scanner->is_delimiter_enclosing = false;
 }
@@ -194,6 +246,37 @@ static bool parse_delimited_and_interpolated_content(Scanner *scanner, TSLexer *
 
   // shouldn't reach here
   return false;
+}
+
+// qq{a {$x} b} interpolates $x, so a nested group cannot be one token like in
+// q{}. Count the unclosed openers in the scanner state instead, and keep runs
+// of text and delimiters together until the next possible token boundary.
+static bool scan_qq_content(Scanner *scanner, TSLexer *lexer) {
+  const int32_t end = scanner->end_delimiter_char;
+  if (lexer->lookahead == end && !scanner->depth) {
+    lexer->result_symbol = END_DELIMITER;
+    clear_delimiter(scanner);
+    advance(lexer);
+    lexer->mark_end(lexer);
+    return true;
+  }
+  if (lexer->lookahead == '$') return false;
+  if (lexer->lookahead == '\\') return handle_escape_sequence(lexer, STRING_QQ_QUOTED_CONTENT);
+  if (!lexer->lookahead) return false;
+
+  lexer->result_symbol = STRING_QQ_QUOTED_CONTENT;
+  do {
+    // An unpaired delimiter is its own closer and always ends the string.
+    if (lexer->lookahead == end) {
+      if (!scanner->depth) break;
+      scanner->depth--;
+    } else if (lexer->lookahead == scanner->start_delimiter_char) {
+      scanner->depth++;
+    }
+    advance(lexer);
+  } while (lexer->lookahead && lexer->lookahead != '$' && lexer->lookahead != '\\');
+  lexer->mark_end(lexer);
+  return true;
 }
 
 static void set_end_delimiter(Scanner *scanner, int32_t start_delimiter) {
@@ -255,8 +338,27 @@ static bool process_separator_delimiter(Scanner *scanner, TSLexer *lexer, enum T
 static bool parse_start_delimiter(Scanner *scanner, TSLexer *lexer, enum TokenType token_type) {
   run_over_spaces(lexer);
 
+  // A subscript in an interpolation can itself contain a quote, as in
+  // qq{ ${h{q{key}}} }. Resume the outer delimiter when that quote ends.
+  if (!lexer->lookahead) return false;
+  if (scanner->start_delimiter_char) {
+    unsigned free_bytes = sizeof(scanner->pending) - scanner->parent_size - scanner->pending_size;
+    if (free_bytes >= SNAPSHOT_HEADER) {
+      save_delimiter(scanner, scanner->pending + sizeof(scanner->pending) - scanner->parent_size - SNAPSHOT_HEADER);
+      scanner->parent_size += SNAPSHOT_HEADER;
+    } else if (scanner->parent_size) {
+      // Recovery can abandon incomplete substitutions without an end token.
+      // At the snapshot limit, restart at this quote so later statements can
+      // still parse. Never discard pending heredocs to make space.
+      scanner->parent_size = 0;
+    } else {
+      return false;
+    }
+  }
+
   scanner->start_delimiter_char = lexer->lookahead;
   set_end_delimiter(scanner, scanner->start_delimiter_char);
+  scanner->depth = 0;
 
   // for substitute and tr/y usecase
   scanner->is_separator_delimiter_parsed = false;
@@ -281,7 +383,7 @@ static unsigned encode_char(uint32_t c, uint8_t bytes[5]) {
 }
 
 static bool advance_word(Scanner *scanner, TSLexer *lexer) {
-  unsigned available = sizeof(scanner->pending) - scanner->pending_size;
+  unsigned available = sizeof(scanner->pending) - scanner->pending_size - scanner->parent_size;
   if (available <= HEREDOC_HEADER) return false;
   uint8_t *record = scanner->pending + scanner->pending_size;
   unsigned size = HEREDOC_HEADER;
@@ -656,7 +758,23 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
 
   if (valid_symbols[STRING_QQ_QUOTED_CONTENT]) {
-    return parse_delimited_and_interpolated_content(scanner, lexer, STRING_QQ_QUOTED_CONTENT, END_DELIMITER, 1, 1);
+    // In qq( ($) ... ) the ')' in $) also closes the inner pair. Let
+    // the grammar handle ${...}, whose braces already balance each other.
+    if (valid_symbols[QQ_DELIMITER_VARIABLE] && scanner->is_delimiter_enclosing && lexer->lookahead == '$') {
+      advance(lexer);
+      if (lexer->lookahead == scanner->start_delimiter_char && lexer->lookahead != '{') {
+        scanner->depth++;
+      } else if (lexer->lookahead == scanner->end_delimiter_char && scanner->depth) {
+        scanner->depth--;
+      } else {
+        return false;
+      }
+      advance(lexer);
+      lexer->mark_end(lexer);
+      lexer->result_symbol = QQ_DELIMITER_VARIABLE;
+      return true;
+    }
+    return scan_qq_content(scanner, lexer);
   }
 
   if (valid_symbols[STRING_DOUBLE_QUOTED_CONTENT]) {
@@ -937,32 +1055,40 @@ static unsigned serialize(const Scanner *scanner, char *buffer) {
   if (!scanner->start_delimiter_char && !scanner->pending_size &&
       !scanner->is_separator_delimiter_parsed) return 0;
 
-  memcpy(buffer, &scanner->start_delimiter_char, sizeof(int32_t));
-  buffer[4] = scanner->is_separator_delimiter_parsed | (scanner->in_heredoc_body << 1);
-  memcpy(buffer + SNAPSHOT_HEADER, scanner->pending, scanner->pending_size);
-  return SNAPSHOT_HEADER + scanner->pending_size;
+  save_delimiter(scanner, (uint8_t *)buffer);
+  if (scanner->in_heredoc_body) buffer[4] |= IN_HEREDOC_BODY;
+  memcpy(buffer + SNAPSHOT_HEADER, scanner->pending + sizeof(scanner->pending) - scanner->parent_size,
+         scanner->parent_size);
+  memcpy(buffer + SNAPSHOT_HEADER + scanner->parent_size, scanner->pending, scanner->pending_size);
+  return SNAPSHOT_HEADER + scanner->parent_size + scanner->pending_size;
 }
 
 static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
   scanner->pending_size = 0;
+  scanner->parent_size = 0;
   scanner->in_heredoc_body = false;
   clear_delimiter(scanner);
   if (length < SNAPSHOT_HEADER || length > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) return;
 
-  const uint8_t *records = (const uint8_t *)buffer + SNAPSHOT_HEADER;
-  unsigned size = length - SNAPSHOT_HEADER;
+  const uint8_t *header = (const uint8_t *)buffer;
+  unsigned offset = 0;
+  for (;;) {
+    if (length - offset < SNAPSHOT_HEADER || opener_tag(header + offset) > PAIRED_OPENER_COUNT) return;
+    if (!(header[offset + 4] & HAS_PARENT)) break;
+    offset += SNAPSHOT_HEADER;
+  }
+  const uint8_t *records = header + offset + SNAPSHOT_HEADER;
+  unsigned size = length - offset - SNAPSHOT_HEADER;
   for (unsigned pos = 0; pos < size;) {
     if (size - pos < HEREDOC_HEADER) return;
     unsigned n = record_size(records + pos);
     if (n <= HEREDOC_HEADER || n > size - pos) return;
     pos += n;
   }
-
-  memcpy(&scanner->start_delimiter_char, buffer, sizeof(int32_t));
-  // The closing delimiter and whether it is paired follow from the opener.
-  set_end_delimiter(scanner, scanner->start_delimiter_char);
-  scanner->is_separator_delimiter_parsed = buffer[4] & 1;
-  scanner->in_heredoc_body = size && (buffer[4] & 2);
+  restore_delimiter(scanner, header);
+  scanner->in_heredoc_body = size && (header[4] & IN_HEREDOC_BODY);
+  scanner->parent_size = offset;
+  memcpy(scanner->pending + sizeof(scanner->pending) - offset, header + SNAPSHOT_HEADER, offset);
   memcpy(scanner->pending, records, size);
   scanner->pending_size = size;
 }
