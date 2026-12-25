@@ -119,7 +119,7 @@ jobs:
       - run: python bindings/python/tests/test_binding.py
 
   swift:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: swift test
@@ -134,7 +134,7 @@ jobs:
         node-version: [22.x, 24.x, 26.x]
         include:
           - {os: windows-latest, node-version: 24.x}
-          - {os: macos-latest, node-version: 24.x}
+          - {os: macos-15-intel, node-version: 24.x}
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
