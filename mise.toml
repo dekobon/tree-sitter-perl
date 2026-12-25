@@ -1,0 +1,8 @@
+[tools]
+# Built from source: the npm prebuilt binary needs glibc 2.39.
+# Listed before rust so it wins over any tree-sitter in ~/.cargo/bin.
+"cargo:tree-sitter-cli" = "0.27.3"
+node = "24"
+python = "3.14"
+go = "1.23"
+rust = "stable"
