@@ -52,6 +52,13 @@ fn edit_autoquoted_keys() {
 }
 
 #[test]
+fn edit_postfix_last_index() {
+    check_replacement("$r->$#*->[0];", "[0]", "@*");
+    check_replacement("$r->size; print 1;", "size", "$#*");
+    check_replacement("$r->$#*; # real", "$#*", "size");
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

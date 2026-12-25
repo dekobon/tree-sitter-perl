@@ -1,0 +1,111 @@
+==================
+Postfix array last index
+==================
+
+my $n = $arrayref->$#*; print 1;
+my $spaced = $object  ->  $#*;
+my $chained = $object->nested->$#*;
+my $comment = $object-> # preserved comment
+  $#*;
+my $last = $#array;
+$objects->[0]->$#* = 2;
+
+---
+
+(source_file
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (length_expression
+      array_reference: (method_invocation
+        object_return_value: (scalar_variable)
+        (arrow_operator)
+        function_name: (identifier))
+      (arrow_operator)
+      (array_last_index)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (comments)
+      (array_last_index)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (length_expression
+      (identifier)))
+  (binary_expression
+    variable: (length_expression
+      array_reference: (array_access_variable
+        array_variable: (scalar_variable)
+        (arrow_operator)
+        index: (integer))
+      (arrow_operator)
+      (array_last_index))
+    variable: (integer)))
+
+==================
+Postfix last index as an arrow receiver
+==================
+
+$r->$#*->[0];
+$r->$#*->@*;
+$r->$#*->foo;
+$r->$#*->$#*;
+
+---
+
+(source_file
+  (array_access_variable
+    array_variable: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator)
+    index: (integer))
+  (array_dereference
+    (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator))
+  (method_invocation
+    object_return_value: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator)
+    function_name: (identifier))
+  (length_expression
+    array_reference: (length_expression
+      array_reference: (scalar_variable)
+      (arrow_operator)
+      (array_last_index))
+    (arrow_operator)
+    (array_last_index)))

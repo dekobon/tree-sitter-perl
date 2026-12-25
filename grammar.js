@@ -1590,6 +1590,7 @@ export default grammar({
     array_access_variable: $ => prec.left(PRECEDENCE.TERM, seq(
       field('array_variable', choice(
         $._variables,
+        $.length_expression,
         $.array_dereference,
         $.array_ref,
 
@@ -1720,25 +1721,29 @@ export default grammar({
         with_or_without_curly_brackets($.scalar_variable),
       ),
     )),
-    length_expression: $ => prec.right(PRECEDENCE.TERM, seq(
-      '$#',
-      choice(
+    length_expression: $ => choice(
+      prec.right(PRECEDENCE.TERM, seq('$#', choice(
         with_curly_brackets($._expression),
         with_or_without_curly_brackets($.identifier),
-      ),      
-    )),
+      ))),
+      prec.left(PRECEDENCE.ARROW_OPERATOR, seq(
+        field('array_reference', getLValueRules($)), $.arrow_operator, $.array_last_index,
+      )),
+    ),
 
-    array_dereference: $ => prec.right(PRECEDENCE.TERM, seq(
-      '@',
-      choice(
+    array_last_index: $ => token('$#*'),
+
+    array_dereference: $ => choice(
+      prec.left(PRECEDENCE.ARROW_OPERATOR, seq(getLValueRules($), $.arrow_operator, '@*')),
+      prec.right(PRECEDENCE.TERM, seq('@', choice(
         with_curly_brackets($._expression),
         with_or_without_curly_brackets($.array_dereference),
         with_or_without_curly_brackets($.scalar_variable),
         with_or_without_brackets($.special_scalar_variable),
         with_or_without_brackets($.hash_access_variable_simple),
         with_or_without_brackets($.hash_access_variable),
-      ),
-    )),
+      ))),
+    ),
 
     hash_dereference: $ => prec.left(PRECEDENCE.TERM ,seq(
       '%',
@@ -1892,6 +1897,7 @@ function with_curly_brackets(rule) {
 function getLValueRules($) {
   return choice(
     $._variables,
+    $.length_expression,
 
     $.array_ref,
     $.hash_ref,

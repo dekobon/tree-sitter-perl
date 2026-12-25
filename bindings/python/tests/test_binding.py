@@ -46,6 +46,13 @@ class TestPerl(unittest.TestCase):
             {"keyword": [(0, 3), (12, 19), (30, 33), (40, 47)], "string": []},
         )
 
+    def test_postfix_last_index(self) -> None:
+        self.assert_highlights(
+            b"my $n = $arrayref->$#*; print 1;",
+            {"comment": [], "function.call": [(24, 29)], "number": [(30, 31)]},
+        )
+        self.assert_highlights(b"$r->$#*; # real", {"comment": [(9, 15)]})
+
     def test_queries(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(
