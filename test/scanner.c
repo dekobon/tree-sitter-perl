@@ -25,6 +25,14 @@ static int token(Scanner *scanner, enum TokenType expected, const char *text) {
   return input.lexer.result_symbol;
 }
 
+static void test_braced_elements(Scanner *scanner) {
+  assert(token(scanner, BRACED_ELEMENT_NAME, "::map{key}") == BRACED_ELEMENT_NAME);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "pkg::list->[0]") == BRACED_ELEMENT_NAME);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "pkg::call()") == -1);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "obj->method()") == -1);
+  assert(token(scanner, BRACED_ELEMENT_NAME, "1[0]") == -1);
+}
+
 static void test_scalar_digits(Scanner *scanner) {
   // Seed the first lookahead directly: next_char reads only single bytes.
   const int32_t unicode[] = {0x0660, 0x1D7D8, 0x390C3, 0x10FFFF, 0};
@@ -41,6 +49,7 @@ static void test_scalar_digits(Scanner *scanner) {
 
 int main(void) {
   Scanner scanner = {0}, restored = {0};
+  test_braced_elements(&scanner);
   test_scalar_digits(&scanner);
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);

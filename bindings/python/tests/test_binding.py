@@ -62,6 +62,19 @@ class TestPerl(unittest.TestCase):
             {"variable": [(2, 4), (16, 20)]},
         )
 
+    def test_braced_interpolation(self) -> None:
+        self.assert_highlights(
+            b'my $x = "${var1}!"; print 1;',
+            {"variable": [(3, 5), (9, 16)], "function.call": [(20, 25)]},
+        )
+        self.assert_highlights(
+            b'qq{${var1}suffix};', {"variable": [(3, 10)]},
+        )
+        self.assert_highlights(
+            b'"${main::values[0]} ${pkg::map{key}} ${^UTF8CACHE}";',
+            {"variable": [(3, 15), (22, 30), (37, 50)]},
+        )
+
     def test_queries(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(

@@ -73,6 +73,7 @@ export default grammar({
 
   externals: $ => [
     $._scalar_variable_external,
+    $._braced_element_name,
     $._start_delimiter,
     $._end_delimiter,
     $._string_content,
@@ -1531,12 +1532,49 @@ export default grammar({
     // escape_character: $ => '\\[.]+',
 
     interpolation: $ => choice(
+      // Keep qualified and special names distinct from expressions like ${$ref}.
+      alias(/\$\{(?:[a-zA-Z_]\w*)?(?:(?:::|')[a-zA-Z_]\w*)+\}/, $.scalar_variable),
+      alias(/\$\{(?:\^[A-Z_][A-Z_0-9]*|[0-9]+|[!"#$%&'()*+,.\/:;<=>?@\]\[\\_`|~-])\}/, $.special_scalar_variable),
+      alias($._braced_array_element, $.array_access_in_interpolation),
+      alias($._braced_hash_element, $.hash_access_in_interpolation),
       $._variables,
       $.scalar_dereference,
       $.hash_access_in_interpolation,
       $.array_access_in_interpolation,
       // $.function_call_in_interpolation,
     ),
+
+    _braced_element: $ => choice(
+      seq('$', '{', alias($._braced_element_name, $.scalar_variable)),
+      alias(/\$\{\^[A-Z_][A-Z_0-9]*/, $.special_scalar_variable),
+    ),
+    _braced_array_element: $ => seq(
+      $._braced_element,
+      $._braced_index, repeat(choice($._braced_index, $._braced_key)), '}',
+    ),
+    _braced_hash_element: $ => seq(
+      $._braced_element,
+      $._braced_key, repeat(choice($._braced_index, $._braced_key)), '}',
+    ),
+    // In a double-quoted interpolation the inner quotes can be written as \".
+    _escaped_subscript_string: $ => seq(
+      '\\"', repeat(choice(/[^$"\\]+/, /\\[^"$]/, '\\$', $.interpolation)), '\\"',
+    ),
+    _quoted_subscript: $ => choice(
+      alias($._escaped_subscript_string, $.string_double_quoted),
+      alias($._subscript_concat, $.binary_expression),
+    ),
+    _subscript_concat: $ => prec.left(PRECEDENCE.BODMAS_2, choice(
+      seq(field('variable', $._quoted_subscript), field('operator', '.'),
+        field('variable', choice($._expression, $._quoted_subscript))),
+      seq(field('variable', $._expression), field('operator', '.'), field('variable', $._quoted_subscript)),
+    )),
+    _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', choice(
+      $._expression, $._quoted_subscript,
+    )), ']'),
+    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', choice(
+      getHashKeyValues($), $._quoted_subscript,
+    )), '}'),
 
     // print "${\(hello())}";
     // function_call_in_interpolation: $ => seq(
