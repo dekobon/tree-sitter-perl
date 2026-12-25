@@ -102,3 +102,19 @@ Braced scalar names and expressions starting with a name
     (interpolation
       (scalar_dereference
         (method_invocation (identifier) (arrow_operator) (identifier) (parenthesized_argument))))))
+
+==================
+Braced caret variables
+==================
+${^TAINT};
+${^W};
+$^W;
+${$ref};
+---
+
+(source_file
+  (special_scalar_variable)
+  (special_scalar_variable)
+  (scalar_variable)
+  (scalar_dereference
+    (scalar_variable)))

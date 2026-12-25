@@ -9,8 +9,12 @@
 (function_definition name: (identifier) @function)
 (call_expression_with_bareword function_name: (identifier) @function.call)
 (package_name) @module
-[(scope) "sub" "package" "require" "use" "no" "return" "if" "elsif"
+[(scope) "package" "use" "no" "return" "if" "elsif"
  "else" "unless" "while" "until" "next" "last" "redo"] @keyword
+(special_block "sub" @keyword)
+(function_definition "sub" @keyword)
+(anonymous_function "sub" @keyword)
+(require_statement "require" @keyword)
 (for_statement_1 ["for" "foreach"] @keyword)
 (for_statement_2 ["for" "foreach"] @keyword)
 (for_simple_statement ["for" "foreach"] @keyword)

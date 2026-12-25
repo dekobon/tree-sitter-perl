@@ -18,7 +18,9 @@ case "$1" in
     package=node_modules/@dekobon/tree-sitter-perl
     node "$package/bindings/node/binding_test.js"
     cp "$root/test/bun.mjs" .
-    npm exec --yes --package=esbuild@0.27.3 -- esbuild bun.mjs --bundle --platform=node --format=esm --loader:.node=file --outfile=client.mjs
+    # The native addon cannot be bundled; esbuild users must keep it external.
+    npm exec --yes --package=esbuild@0.27.3 -- esbuild bun.mjs --bundle --platform=node --format=esm --external:@dekobon/tree-sitter-perl --outfile=client.mjs
+    node client.mjs
     npm exec --yes --package=bun@1.5.0 -- bun build --compile bun.mjs --outfile perl-client
     mv node_modules disabled-modules
     ./perl-client
