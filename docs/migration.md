@@ -18,3 +18,14 @@ names to allow parallel installations. Use the [binding examples](../README.md#l
 - Editor integrations: keep `perl` and `source.perl`. Select one grammar
   and its matching queries. The native install places queries under
   `share/dekobon-tree-sitter-perl/queries/perl` to avoid overwriting others.
+
+## Syntax trees and queries
+
+- For `$ref->$#*`, match `length_expression` with an `array_reference` field
+  and an `array_last_index` child. The prefix form `$#array` keeps its existing tree.
+- In strings, `${name}` spans the whole variable. Nested `qq` and `qx` groups
+  can now contain `interpolation` nodes.
+- For `m`, `qr`, and `s`, a nonempty search pattern is a `regex_pattern_content`
+  node. Match interpolation and escape nodes inside that node. In `s`, the
+  replacement still follows `separator_delimiter` directly. Empty patterns omit
+  the content node. Queries that use child positions should account for this.

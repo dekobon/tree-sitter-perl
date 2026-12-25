@@ -127,6 +127,12 @@ fn deeply_nested_interpolation() {
 }
 
 #[test]
+fn edit_regex_pattern() {
+    check_replacement("$x =~ s{a$pat}{b$rep}g;", "$pat", "hello");
+    check_replacement("my $r = qr/hello/i;", "hello", "");
+}
+
+#[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
 }

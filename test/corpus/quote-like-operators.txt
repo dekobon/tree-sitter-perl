@@ -119,7 +119,7 @@ $string =~ m/Simple/is;
 
 (source_file
   (binary_expression
-    (scalar_variable) (pattern_matcher_m (start_delimiter) (end_delimiter) (regex_option))
+    (scalar_variable) (pattern_matcher_m (start_delimiter) (regex_pattern_content) (end_delimiter) (regex_option))
   ) 
 )
 
@@ -133,7 +133,7 @@ $string =~ m/abc/g;
 
 (source_file
   (binary_expression
-    (scalar_variable) (pattern_matcher_m (start_delimiter) (end_delimiter) (regex_option))
+    (scalar_variable) (pattern_matcher_m (start_delimiter) (regex_pattern_content) (end_delimiter) (regex_option))
   ) 
 )
 
@@ -160,6 +160,7 @@ if ($x =~ m/u$/) {
             (scalar_variable)
             (pattern_matcher_m
               (start_delimiter)
+              (regex_pattern_content)
               (end_delimiter))))
         (block)))
 
@@ -174,7 +175,7 @@ my $rex = qr/my.STRING/is;
 
 (source_file
   (binary_expression (variable_declaration
-    (scope) (scalar_variable)) (regex_pattern_qr (start_delimiter) (end_delimiter) (regex_option))
+    (scope) (scalar_variable)) (regex_pattern_qr (start_delimiter) (regex_pattern_content) (end_delimiter) (regex_option))
     ) 
 )
 
@@ -189,7 +190,7 @@ $subs =~ s/my.STRING/foo/is;
 (source_file
   (binary_expression
     (scalar_variable)
-    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter) (regex_option_for_substitution))) 
+    (substitution_pattern_s (start_delimiter) (regex_pattern_content) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
 )
 
 =================================================
@@ -203,7 +204,7 @@ $subs =~ s/search//is;
 (source_file
   (binary_expression
     (scalar_variable)
-    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter) (regex_option_for_substitution))) 
+    (substitution_pattern_s (start_delimiter) (regex_pattern_content) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
 )
 
 =================================================
@@ -462,7 +463,7 @@ print 1;
 (source_file
   (binary_expression
     (scalar_variable)
-    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
+    (substitution_pattern_s (start_delimiter) (regex_pattern_content) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
   (call_expression_with_spaced_args
     (call_expression_with_bareword (identifier))
     (arguments (integer)))
@@ -480,7 +481,7 @@ print 1;
 (source_file
   (binary_expression
     (scalar_variable)
-    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
+    (substitution_pattern_s (start_delimiter) (regex_pattern_content) (separator_delimiter) (end_delimiter) (regex_option_for_substitution)))
   (call_expression_with_spaced_args
     (call_expression_with_bareword (identifier))
     (arguments (integer)))
@@ -501,3 +502,95 @@ print 1;
     (call_expression_with_bareword (identifier))
     (arguments (integer)))
 )
+
+=================================================
+m, qr and s - pattern content with interpolation and escapes
+=================================================
+
+$x =~ m/a$y\n/i;
+my $r = qr{^$p\t(\w+)};
+$x =~ s|a$b\n|c$d\n|g;
+
+---
+
+(source_file
+  (binary_expression
+    (scalar_variable)
+    (pattern_matcher_m
+      (start_delimiter)
+      (regex_pattern_content
+        (interpolation (scalar_variable))
+        (escape_sequence))
+      (end_delimiter)
+      (regex_option)))
+  (binary_expression
+    (variable_declaration (scope) (scalar_variable))
+    (regex_pattern_qr
+      (start_delimiter)
+      (regex_pattern_content
+        (interpolation (scalar_variable))
+        (escape_sequence))
+      (end_delimiter)))
+  (binary_expression
+    (scalar_variable)
+    (substitution_pattern_s
+      (start_delimiter)
+      (regex_pattern_content
+        (interpolation (scalar_variable))
+        (escape_sequence))
+      (separator_delimiter)
+      (interpolation (scalar_variable))
+      (escape_sequence)
+      (end_delimiter)
+      (regex_option_for_substitution))))
+
+=================================================
+m, qr and s - empty patterns have no pattern content
+=================================================
+
+$x =~ m//;
+my $r = qr!!x;
+$x =~ s//bye/;
+$x =~ s///;
+
+---
+
+(source_file
+  (binary_expression
+    (scalar_variable)
+    (pattern_matcher_m (start_delimiter) (end_delimiter)))
+  (binary_expression
+    (variable_declaration (scope) (scalar_variable))
+    (regex_pattern_qr (start_delimiter) (end_delimiter) (regex_option)))
+  (binary_expression
+    (scalar_variable)
+    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter)))
+  (binary_expression
+    (scalar_variable)
+    (substitution_pattern_s (start_delimiter) (separator_delimiter) (end_delimiter))))
+
+=================================================
+s - replacement is not pattern content
+=================================================
+
+$x =~ s/hello/bye/;
+$x =~ s{a{b}}{c{d}}g;
+
+---
+
+(source_file
+  (binary_expression
+    (scalar_variable)
+    (substitution_pattern_s
+      (start_delimiter)
+      (regex_pattern_content)
+      (separator_delimiter)
+      (end_delimiter)))
+  (binary_expression
+    (scalar_variable)
+    (substitution_pattern_s
+      (start_delimiter)
+      (regex_pattern_content)
+      (separator_delimiter)
+      (end_delimiter)
+      (regex_option_for_substitution))))

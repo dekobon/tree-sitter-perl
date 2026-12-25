@@ -81,6 +81,16 @@ class TestPerl(unittest.TestCase):
             {"variable": [(9, 11), (22, 24), (35, 37)]},
         )
 
+    def test_regex_patterns(self) -> None:
+        self.assert_highlights(
+            b"$x =~ m!hello!; my $r = qr/hello/; $x =~ s/hello/bye/; $x =~ /hello/;",
+            {"string.regexp": [(8, 13), (27, 32), (43, 48), (62, 67)]},
+        )
+        self.assert_highlights(
+            b"$x =~ s{a$pat}{b$rep}g;",
+            {"string.regexp": [(8, 13)], "variable": [(0, 2), (9, 13), (16, 20)]},
+        )
+
     def test_queries(self) -> None:
         language = Language(perl.language())
         root = Parser(language).parse(
