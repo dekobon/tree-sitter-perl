@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -82,13 +83,20 @@ def missing(registry, directory, version):
 if __name__ == "__main__":
     registry, version, mode = sys.argv[1:]
     directory = Path("bundle")
-    pending = missing(registry, directory, version)
     if mode == "verify":
+        # Registry metadata can lag behind a successful upload. A conflicting
+        # digest still raises immediately; never retry the upload here.
+        for attempt in range(13):
+            pending = missing(registry, directory, version)
+            if not pending or attempt == 12:
+                break
+            time.sleep(15)
         check(
             not pending,
             f"{registry}: missing {sorted(pending)}; retry verification after propagation",
         )
     elif mode == "stage":
+        pending = missing(registry, directory, version)
         Path("pending").mkdir()
         for name in pending:
             shutil.copyfile(directory / name, Path("pending") / name)

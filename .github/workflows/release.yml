@@ -107,7 +107,7 @@ jobs:
       - id: stage
         run: python3 scripts/registry.py npm "$VERSION" stage >> "$GITHUB_OUTPUT"
       - if: steps.stage.outputs.publish == 'true'
-        run: npm publish pending/*.tgz --ignore-scripts --provenance --access public
+        run: bash scripts/publish-node.sh --provenance --access public
       - run: python3 scripts/registry.py npm "$VERSION" verify
 
   github-packages:
@@ -136,7 +136,7 @@ jobs:
         run: |
           python3 scripts/registry.py github "$VERSION" stage
           if compgen -G 'pending/*.tgz' > /dev/null; then
-            npm publish pending/*.tgz --ignore-scripts --registry=https://npm.pkg.github.com/
+            bash scripts/publish-node.sh --registry=https://npm.pkg.github.com/
           fi
           python3 scripts/registry.py github "$VERSION" verify
 

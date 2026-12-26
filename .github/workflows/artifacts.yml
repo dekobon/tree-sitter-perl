@@ -138,6 +138,11 @@ jobs:
           cp dekobon-tree-sitter-perl.wasm bundle/
           npm pack --pack-destination bundle
           bash scripts/consumers.sh node "$PWD"/bundle/*.tgz
+      - name: Test the staged npm tarball path without publishing
+        run: |
+          mkdir pending
+          cp bundle/*.tgz pending/
+          bash scripts/publish-node.sh --dry-run --access public
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: wheels-*
