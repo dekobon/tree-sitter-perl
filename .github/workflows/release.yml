@@ -1,215 +1,86 @@
-name: Release
+name: Recover v2.0.0 Node uploads
 on:
   push:
-    tags: ['v*']
-  # Dispatch is always a rehearsal, even when the selected ref is a tag.
-  workflow_dispatch:
-
+    tags: ['v-recovery-node-2.0.0-1']
 permissions:
   contents: read
-concurrency:
-  group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: false
-
+  actions: read
+concurrency: recover-node-2.0.0
 jobs:
-  validate:
+  verify:
+    if: github.repository == 'dekobon/tree-sitter-perl' && !github.event.deleted
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: metadata
-        run: |
-          python3 scripts/validate.py
-          echo "version=$(node -p 'require("./tree-sitter.json").metadata.version')" >> "$GITHUB_OUTPUT"
-      - name: Verify the annotated tag and master ancestry
-        if: github.event_name == 'push'
+      - name: Verify both annotated tags and the original production run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/validate.py "$GITHUB_REF_NAME"
-          git merge-base --is-ancestor HEAD origin/master
-          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse HEAD)"
-          oid=$(git rev-parse "$GITHUB_REF^{tag}")
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$oid" --jq '.verification.verified')" = true
-
-  checks:
-    needs: validate
-    uses: ./.github/workflows/build.yml
-
-  tagged-clients:
-    needs: validate
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-      - name: Test Go and Swift from the tag or rehearsal checkout
-        env:
-          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
-        run: |
-          bash scripts/consumers.sh go "$TAG"
-          bash scripts/consumers.sh swift "$TAG"
-
-  artifacts:
-    needs: validate
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/artifacts.yml
-    with:
-      version: ${{ needs.validate.outputs.version }}
-
-  attest:
-    # Build in parallel, but require all tests before attesting or publishing.
-    needs: [artifacts, checks, tagged-clients]
-    if: github.event_name == 'push' && github.repository == 'dekobon/tree-sitter-perl' && github.ref_type == 'tag' && !github.event.deleted
-    runs-on: ubuntu-latest
+          sha=4a30ab127657a1eedd5aa704bb49087544fe13f3
+          test "$(git rev-parse HEAD^)" = "$sha"
+          test "$(git rev-parse 'v2.0.0^{commit}')" = "$sha"
+          test "$(git rev-parse 'v2.0.0^{tag}')" = fe96b924d37897dd849a3951ed588af3ad0f26c9
+          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$GITHUB_SHA"
+          for ref in "$GITHUB_REF" refs/tags/v2.0.0; do
+            oid=$(git rev-parse "$ref^{tag}")
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$oid" --jq .verification.verified)" = true
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51883788656" | jq -e --arg sha "$sha" '.event == "push" and .head_branch == "v2.0.0" and .head_sha == $sha'
+  publish:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: [npm, github]
     environment: release
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-      attestations: write
-      artifact-metadata: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bundle
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
-        with:
-          subject-checksums: bundle/SHA256SUMS
-
-  npm:
-    needs: [validate, attest]
     runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    env:
-      VERSION: ${{ needs.validate.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bundle
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.x
-          package-manager-cache: false
-      - id: stage
-        run: python3 scripts/registry.py npm "$VERSION" stage >> "$GITHUB_OUTPUT"
-      - if: steps.stage.outputs.publish == 'true'
-        run: npm publish pending/*.tgz --ignore-scripts --provenance --access public
-      - run: python3 scripts/registry.py npm "$VERSION" verify
-
-  github-packages:
-    needs: [validate, attest]
-    runs-on: ubuntu-latest
-    environment: release
     permissions:
       contents: read
       actions: read
       packages: write
-    env:
-      VERSION: ${{ needs.validate.outputs.version }}
+      id-token: write
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: 4a30ab127657a1eedd5aa704bb49087544fe13f3
           persist-credentials: false
-      - uses: ./.github/actions/bundle
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          github-token: ${{ github.token }}
+          run-id: 51883788656
+          path: bundle
+      - name: Require the original attested tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd bundle
+          echo 'fde9fda5d380f338c76ed29ab5e79fb576a0227f08aaa34f8bc87ce3c0224c3c  SHA256SUMS' | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          echo 'b879a4a29cc8ab94b10934ad8344241967e1855985de8c1e433ff0258c7e19ee  dekobon-tree-sitter-perl-2.0.0.tgz' | sha256sum -c -
+          gh attestation verify dekobon-tree-sitter-perl-2.0.0.tgz -R "$GITHUB_REPOSITORY"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.x
           package-manager-cache: false
-          registry-url: https://npm.pkg.github.com/
+          registry-url: ${{ matrix.registry == 'github' && 'https://npm.pkg.github.com/' || '' }}
           scope: '@dekobon'
-      - env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
+      - name: Publish missing tarball and verify digest
+        env:
+          REGISTRY: ${{ matrix.registry }}
+          NODE_AUTH_TOKEN: ${{ matrix.registry == 'github' && github.token || '' }}
         run: |
-          python3 scripts/registry.py github "$VERSION" stage
-          if compgen -G 'pending/*.tgz' > /dev/null; then
-            npm publish pending/*.tgz --ignore-scripts --registry=https://npm.pkg.github.com/
+          python3 scripts/registry.py "$REGISTRY" 2.0.0 stage
+          file=./pending/dekobon-tree-sitter-perl-2.0.0.tgz
+          if test -f "$file"; then
+            if test "$REGISTRY" = npm; then
+              npm publish "$file" --ignore-scripts --provenance --access public
+            else
+              npm publish "$file" --ignore-scripts --registry=https://npm.pkg.github.com/
+            fi
           fi
-          python3 scripts/registry.py github "$VERSION" verify
-
-  crates:
-    needs: [validate, attest]
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    env:
-      VERSION: ${{ needs.validate.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bundle
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
-        with:
-          toolchain: '1.99.0'
-      - id: stage
-        run: python3 scripts/registry.py crates "$VERSION" stage >> "$GITHUB_OUTPUT"
-      - name: Check Cargo will package the same bytes
-        if: steps.stage.outputs.publish == 'true'
-        run: |
-          cargo package --locked
-          cmp pending/*.crate target/package/*.crate
-      - id: auth
-        if: steps.stage.outputs.publish == 'true'
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - if: steps.stage.outputs.publish == 'true'
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --locked --no-verify
-      - run: python3 scripts/registry.py crates "$VERSION" verify
-
-  pypi:
-    needs: [validate, attest]
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    env:
-      VERSION: ${{ needs.validate.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bundle
-      - id: stage
-        run: python3 scripts/registry.py pypi "$VERSION" stage >> "$GITHUB_OUTPUT"
-      - if: steps.stage.outputs.publish == 'true'
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          packages-dir: pending/
-      - run: python3 scripts/registry.py pypi "$VERSION" verify
-
-  release:
-    needs: [npm, github-packages, pypi, crates]
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bundle
-      - name: Publish the verified GitHub assets last
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/github-release.sh
+          python3 scripts/registry.py "$REGISTRY" 2.0.0 verify
