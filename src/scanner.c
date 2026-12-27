@@ -97,7 +97,7 @@ static void run_over_spaces_and_comments(TSLexer *lexer) {
     return;
   run_over_spaces(lexer);
   while (lexer->lookahead == '#') {
-    while (lexer->lookahead && lexer->lookahead != '\n')
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n')
       skip(lexer);
     run_over_spaces(lexer);
   }
@@ -153,7 +153,7 @@ static bool handle_escape_sequence(TSLexer *lexer, enum TokenType surrounding_to
 static bool scan_nested_delimiters(Scanner *scanner, TSLexer *lexer, enum TokenType token_type) {
   // callers have already consumed the opening delimiter
   size_t depth = 1;
-  while (lexer->lookahead) {
+  while (!lexer->eof(lexer)) {
     if (lexer->lookahead == get_end_delimiter(scanner)) {
       advance(lexer);
       if (--depth == 0) {
@@ -223,7 +223,9 @@ static void clear_delimiter(Scanner *scanner) {
 }
 
 static bool parse_delimited_and_interpolated_content(Scanner *scanner, TSLexer *lexer, enum TokenType token_type, enum TokenType ending_delimiter, bool can_escape, bool can_interpolate) {
-  if (lexer->lookahead == get_end_delimiter(scanner)) {
+  const int32_t end = get_end_delimiter(scanner);
+  if (!end) return false;
+  if (lexer->lookahead == end) {
     lexer->result_symbol = ending_delimiter;
     clear_delimiter(scanner);
     advance(lexer);
@@ -239,7 +241,7 @@ static bool parse_delimited_and_interpolated_content(Scanner *scanner, TSLexer *
       return handle_escape_sequence(lexer, token_type);
     }
 
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
@@ -265,6 +267,7 @@ static bool parse_delimited_and_interpolated_content(Scanner *scanner, TSLexer *
 // q{}. Count the unclosed openers in the scanner state instead, and keep runs
 // of text and delimiters together until the next possible token boundary.
 static bool scan_qq_content(Scanner *scanner, TSLexer *lexer) {
+  if (lexer->eof(lexer)) return false;
   const int32_t end = scanner->end_delimiter_char;
   if (lexer->lookahead == end && !scanner->depth) {
     lexer->result_symbol = END_DELIMITER;
@@ -275,7 +278,6 @@ static bool scan_qq_content(Scanner *scanner, TSLexer *lexer) {
   }
   if (lexer->lookahead == '$') return false;
   if (lexer->lookahead == '\\') return handle_escape_sequence(lexer, STRING_QQ_QUOTED_CONTENT);
-  if (!lexer->lookahead) return false;
 
   lexer->result_symbol = STRING_QQ_QUOTED_CONTENT;
   do {
@@ -287,7 +289,7 @@ static bool scan_qq_content(Scanner *scanner, TSLexer *lexer) {
       scanner->depth++;
     }
     advance(lexer);
-  } while (lexer->lookahead && lexer->lookahead != '$' && lexer->lookahead != '\\');
+  } while (!lexer->eof(lexer) && lexer->lookahead != '$' && lexer->lookahead != '\\');
   lexer->mark_end(lexer);
   return true;
 }
@@ -351,9 +353,10 @@ static bool process_separator_delimiter(Scanner *scanner, TSLexer *lexer, enum T
 static bool parse_start_delimiter(Scanner *scanner, TSLexer *lexer, enum TokenType token_type) {
   run_over_spaces(lexer);
 
+  // Zero marks an unset delimiter, so a NUL byte cannot open a quote either.
+  if (!lexer->lookahead) return false;
   // A subscript in an interpolation can itself contain a quote, as in
   // qq{ ${h{q{key}}} }. Resume the outer delimiter when that quote ends.
-  if (!lexer->lookahead) return false;
   if (scanner->start_delimiter_char) {
     unsigned free_bytes = sizeof(scanner->pending) - scanner->parent_size - scanner->pending_size;
     if (free_bytes >= SNAPSHOT_HEADER) {
@@ -431,9 +434,9 @@ static bool advance_word(Scanner *scanner, TSLexer *lexer) {
     return false;
   }
 
+  // Perl keeps a NUL byte inside a quoted label, as in <<"A\0B".
   while (
-    lexer->lookahead
-    && is_identifier(lexer)
+    (is_identifier(lexer) || (quote && !lexer->lookahead && !lexer->eof(lexer)))
     && !(quote ? lexer->lookahead == quote : iswspace(lexer->lookahead))
   ) {
     uint8_t bytes[5];
@@ -466,7 +469,7 @@ static bool exit_if_heredoc_end_delimiter(Scanner *scanner, TSLexer *lexer) {
   unsigned size = record_size(scanner->pending);
   unsigned offset = HEREDOC_HEADER;
   lexer->result_symbol = HEREDOC_CONTENT;
-  while (lexer->lookahead && !iswspace(lexer->lookahead)) {
+  while (offset < size && !lexer->eof(lexer) && !iswspace(lexer->lookahead)) {
     uint8_t bytes[5];
     unsigned n = encode_char(lexer->lookahead, bytes);
     if (n > size - offset || memcmp(scanner->pending + offset, bytes, n)) {
@@ -477,8 +480,13 @@ static bool exit_if_heredoc_end_delimiter(Scanner *scanner, TSLexer *lexer) {
     advance(lexer);
   }
   if (offset == size) {
-    lexer->result_symbol = HEREDOC_END_IDENTIFIER;
+    // The label must occupy the rest of the line, including when it contains NUL.
     lexer->mark_end(lexer);
+    if (!lexer->eof(lexer)) {
+      if (lexer->lookahead == '\r') advance(lexer);
+      if (lexer->lookahead != '\n') return true;
+    }
+    lexer->result_symbol = HEREDOC_END_IDENTIFIER;
     scanner->in_heredoc_body = false;
     scanner->pending_size -= size;
     memmove(scanner->pending, scanner->pending + size, scanner->pending_size);
@@ -584,10 +592,10 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     const int32_t c = lexer->lookahead;
     if (c == ' ' || c == '\t') {
       advance(lexer);
-    } else if (file_test || !c) {
+    } else if (file_test || lexer->eof(lexer)) {
       break;
     } else if (c == '#') {
-      while (lexer->lookahead && lexer->lookahead != '\n') advance(lexer);
+      while (!lexer->eof(lexer) && lexer->lookahead != '\n') advance(lexer);
     } else if (iswspace(c) && !(pending && c == '\n')) {
       advance(lexer);
     } else {
@@ -672,7 +680,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     run_over_spaces(lexer);
 
     // some exit conditions
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
@@ -749,7 +757,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     }
 
     // some exit conditions
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
@@ -771,6 +779,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
 
   if (valid_symbols[STRING_QQ_QUOTED_CONTENT]) {
+    if (!scanner->end_delimiter_char) return false;
     // In qq( ($) ... ) the ')' in $) also closes the inner pair. Let
     // the grammar handle ${...}, whose braces already balance each other.
     if (valid_symbols[QQ_DELIMITER_VARIABLE] && scanner->is_delimiter_enclosing && lexer->lookahead == '$') {
@@ -807,7 +816,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     }
 
     // some exit conditions
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
@@ -823,6 +832,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
 
   if (valid_symbols[ELEMENT_IN_QW]) {
+    if (!scanner->end_delimiter_char) return false;
     run_over_spaces(lexer);
 
     if (lexer->lookahead == get_end_delimiter(scanner)) {
@@ -834,13 +844,13 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     }
 
     // exit condition
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
 
     while (
-        lexer->lookahead  // exit condition
+        !lexer->eof(lexer)
         && lexer->lookahead != ' ' && lexer->lookahead != '\t' && lexer->lookahead != '\r' && lexer->lookahead != '\n' && lexer->lookahead != get_end_delimiter(scanner)) {
       lexer->result_symbol = ELEMENT_IN_QW;
       advance(lexer);
@@ -877,6 +887,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
 
   if (valid_symbols[SEARCH_REPLACE_CONTENT]) {
+    if (!scanner->end_delimiter_char) return false;
     if (lexer->lookahead == get_end_delimiter(scanner)) {
       return process_separator_delimiter(scanner, lexer, SEPARATOR_DELIMITER_SEARCH_REPLACE, END_DELIMITER_SEARCH_REPLACE);
     } else {
@@ -890,7 +901,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       }
 
       // some exit conditions
-      if (!lexer->lookahead) {
+      if (lexer->eof(lexer)) {
         lexer->mark_end(lexer);
         return false;
       }
@@ -912,12 +923,13 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     return parse_start_delimiter(scanner, lexer, START_DELIMITER_TRANSLITERATION);
   }
   if (valid_symbols[TRANSLITERATION_CONTENT]) {
+    if (!scanner->end_delimiter_char) return false;
     if (lexer->lookahead == get_end_delimiter(scanner)) {
       return process_separator_delimiter(scanner, lexer, SEPARATOR_DELIMITER_TRANSLITERATION, END_DELIMITER_TRANSLITERATION);
     }
 
     // exit condition
-    if (!lexer->lookahead) {
+    if (lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       return false;
     }
@@ -958,14 +970,16 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       (valid_symbols[HEREDOC_CONTENT] || valid_symbols[IMAGINARY_HEREDOC_START])
       && scanner->pending_size != 0
   ) {
-    if (lexer->lookahead == '\n' && !scanner->in_heredoc_body) {
+    if (!scanner->in_heredoc_body) {
+      if (lexer->lookahead == '\r') skip(lexer);
+      if (lexer->lookahead != '\n') return false;
       scanner->in_heredoc_body = true;
 
       lexer->result_symbol = IMAGINARY_HEREDOC_START;
       lexer->mark_end(lexer);
       return true;
     }
-    if (!scanner->in_heredoc_body || !lexer->lookahead) return false;
+    if (lexer->eof(lexer)) return false;
 
     uint8_t flags = scanner->pending[2];
     if (flags & INTERPOLATE) {
@@ -983,13 +997,13 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     // ordinary body text together until the next possible token boundary.
     do {
       advance(lexer);
-    } while (lexer->lookahead && lexer->lookahead != '\n' &&
+    } while (!lexer->eof(lexer) && lexer->lookahead != '\n' &&
              (!(flags & INTERPOLATE) || (lexer->lookahead != '$' && lexer->lookahead != '\\')));
     return true;
   }
 
   if (valid_symbols[POD_CONTENT]) {
-    while (lexer->lookahead) {
+    while (!lexer->eof(lexer)) {
       lexer->result_symbol = POD_CONTENT;
 
       // if it is =cut that marks the end of pod content
@@ -1004,7 +1018,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
               lexer->advance(lexer, false);
               if (lexer->lookahead == 't') {
                 lexer->advance(lexer, false);
-                while(lexer->lookahead && lexer->lookahead != '\n') {
+                while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
                   lexer->advance(lexer, false);
                 }
                 lexer->mark_end(lexer);
@@ -1026,7 +1040,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
 
   if (valid_symbols[DATA_NOT_FOR_COMPILER]) {
     lexer->result_symbol = DATA_NOT_FOR_COMPILER;
-    while(lexer->lookahead) {
+    while (!lexer->eof(lexer)) {
       advance(lexer);
     }
 
@@ -1044,7 +1058,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
 
   if (valid_symbols[AUTOMATIC_SEMICOLON]) {
     for (;;) {
-      if (lexer->lookahead == '}'|| !lexer->lookahead) {
+      if (lexer->lookahead == '}' || lexer->eof(lexer)) {
         lexer->result_symbol = AUTOMATIC_SEMICOLON;
         lexer->mark_end(lexer);
         return true;

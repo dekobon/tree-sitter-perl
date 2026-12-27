@@ -1,3 +1,16 @@
+// Tree-sitter 0.27.3 inverts classes ending at U+10FFFF and excludes NUL
+// from the result. Bound these ranges one code point earlier so the lexer
+// uses its EOF flag and keeps embedded NULs. Use the regex parser's \x00.
+/* eslint-disable no-control-regex */
+const COMMENT_TEXT = /[\x00-\x09\x0b-\u{10fffe}]*/u;
+const BACKTICK_TEXT = /[\x00-\x5f\x61-\u{10fffe}]+/u; // except `
+const REGEX_ESCAPED_CHAR = /[\x00-\x09\x0b-\u{10fffe}]/u; // except LF
+const REGEX_CLASS_CHAR = /[\x00-\x09\x0b-\x5b\x5e-\u{10fffe}]/u; // except LF, \, ]
+const REGEX_CHAR = /[\x00-\x09\x0b-\x2e\x30-\x5a\x5d-\u{10fffe}]/u; // except LF, /, [, \
+const SUBSCRIPT_TEXT = /[\x00-\x21\x23\x25-\x5b\x5d-\u{10fffe}]+/u; // except ", $, \
+const SUBSCRIPT_ESCAPE = /\\[\x00-\x21\x23\x25-\u{10fffe}]/u; // except " and $
+/* eslint-enable no-control-regex */
+
 // Higher values bind more tightly.
 const PRECEDENCE = {
   // A TERM has the highest precedence in Perl.
@@ -1445,7 +1458,7 @@ export default grammar({
     // same as command_qx_quoted
     backtick_quoted: $ => prec(PRECEDENCE.TERM, seq(
       '`',
-      repeat(choice($.interpolation, $.escape_sequence, token(/[^`]+/))),
+      repeat(choice($.interpolation, $.escape_sequence, token(BACKTICK_TEXT))),
       '`',
     )),
 
@@ -1513,13 +1526,13 @@ export default grammar({
         seq(
           '[',
           repeat(choice(
-            seq('\\', /./), // escaped character
-            /[^\]\n\\]/       // any character besides ']' or '\n'
+            seq('\\', REGEX_ESCAPED_CHAR),
+            REGEX_CLASS_CHAR
           )),
           ']'
         ),              // square-bracket-delimited character class
-        seq('\\', /./), // escaped character
-        /[^/\\\[\n]/,   // any character besides '[', '\', '/', '\n'
+        seq('\\', REGEX_ESCAPED_CHAR),
+        REGEX_CHAR,
         seq(optional('\\'), '#')      // forcing #, so that it doesn't go into perl comments
       ),
     )),
@@ -1564,7 +1577,7 @@ export default grammar({
     ),
     // In a double-quoted interpolation the inner quotes can be written as \".
     _escaped_subscript_string: $ => seq(
-      '\\"', repeat(choice(/[^$"\\]+/, /\\[^"$]/, '\\$', $.interpolation)), '\\"',
+      '\\"', repeat(choice(SUBSCRIPT_TEXT, SUBSCRIPT_ESCAPE, '\\$', $.interpolation)), '\\"',
     ),
     _quoted_subscript: $ => choice(
       alias($._escaped_subscript_string, $.string_double_quoted),
@@ -1855,7 +1868,7 @@ export default grammar({
 
     // single line comment
     comments: $ => prec(PRECEDENCE.COMMENTS, seq(
-      '#', /.*/
+      '#', COMMENT_TEXT
     )),
 
   }

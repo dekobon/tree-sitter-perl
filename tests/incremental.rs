@@ -138,6 +138,16 @@ fn edit_second_heredoc() {
 }
 
 #[test]
+fn edit_embedded_nul() {
+    check_replacement("print <<'EOF\0X';\nbody\nEOF\0X\n", "body", "a\0b");
+    check_replacement("print <<'A\0B';\r\nbody\r\nA\0B\r\n", "body", "A\0B more");
+    check_replacement("print <<EOF;\nEOF\0text\nEOF\n", "\0", "Y");
+    check_replacement("# comment\nmy $x = 1;", "comment", "\0tail");
+    check_replacement("qq{a{\0}b};", "\0", "");
+    check_replacement("s/a/b/;", "b", "b\0c");
+}
+
+#[test]
 fn edit_substitution_replacement() {
     // The runtime may reparse the whole substitution. test/scanner.c forces separator replay.
     check_edit("$y =~ s{a}{b}g;\n$z = 2;\n", "b");
