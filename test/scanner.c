@@ -4,25 +4,49 @@
 
 typedef struct {
   TSLexer lexer;
-  const char *next;
+  const unsigned char *next;
+  const unsigned char *end;
+  bool lookahead_is_eof;
 } Input;
 
 static void next_char(TSLexer *lexer, bool skip) {
   (void)skip;
   Input *input = (Input *)lexer;
-  lexer->lookahead = (unsigned char)*input->next;
-  if (lexer->lookahead) input->next++;
+  if (input->next < input->end) {
+    lexer->lookahead = *input->next++;
+    input->lookahead_is_eof = false;
+  } else {
+    lexer->lookahead = 0;
+    input->lookahead_is_eof = true;
+  }
 }
 
 static void mark(TSLexer *lexer) { (void)lexer; }
 
-static int token(Scanner *scanner, enum TokenType expected, const char *text) {
+static bool eof(const TSLexer *lexer) {
+  const Input *input = (const Input *)lexer;
+  return input->lookahead_is_eof;
+}
+
+static Input input(const void *text, size_t length) {
+  Input result = {
+    .lexer = {.advance = next_char, .mark_end = mark, .eof = eof},
+    .next = text,
+    .end = (const unsigned char *)text + length,
+  };
+  next_char(&result.lexer, false);
+  return result;
+}
+
+static int token_bytes(Scanner *scanner, enum TokenType expected, const void *text, size_t length) {
   bool valid[EXTERNAL_TOKEN_COUNT] = {0};
   valid[expected] = true;
-  Input input = {.lexer = {.advance = next_char, .mark_end = mark}, .next = text};
-  next_char(&input.lexer, false);
-  if (!scan(scanner, &input.lexer, valid)) return -1;
-  return input.lexer.result_symbol;
+  Input lexer_input = input(text, length);
+  return scan(scanner, &lexer_input.lexer, valid) ? lexer_input.lexer.result_symbol : -1;
+}
+
+static int token(Scanner *scanner, enum TokenType expected, const char *text) {
+  return token_bytes(scanner, expected, text, strlen(text));
 }
 
 static void test_braced_elements(Scanner *scanner) {
@@ -37,8 +61,9 @@ static void test_scalar_digits(Scanner *scanner) {
   // Seed the first lookahead directly: next_char reads only single bytes.
   const int32_t unicode[] = {0x0660, 0x1D7D8, 0x390C3, 0x10FFFF, 0};
   for (unsigned i = 0; unicode[i]; i++) {
-    TSLexer lexer = {.lookahead = unicode[i]};
-    assert(!isSpecialVariableIdentifier(&lexer));
+    Input lexer_input = input("x", 1);
+    lexer_input.lexer.lookahead = unicode[i];
+    assert(!isSpecialVariableIdentifier(&lexer_input.lexer));
   }
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "0a") == SCALAR_VARIABLE_EXTERNAL);
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "99") == SCALAR_VARIABLE_EXTERNAL);
@@ -51,10 +76,49 @@ static void test_scalar_digits(Scanner *scanner) {
 static const char *scan_text(Scanner *scanner, enum TokenType expected, const char *text, int *symbol) {
   bool valid[EXTERNAL_TOKEN_COUNT] = {0};
   valid[expected] = true;
-  Input input = {.lexer = {.advance = next_char, .mark_end = mark}, .next = text};
-  next_char(&input.lexer, false);
-  *symbol = scan(scanner, &input.lexer, valid) ? (int)input.lexer.result_symbol : -1;
-  return input.next - (input.lexer.lookahead != 0);
+  Input lexer_input = input(text, strlen(text));
+  *symbol = scan(scanner, &lexer_input.lexer, valid) ? (int)lexer_input.lexer.result_symbol : -1;
+  return (const char *)(lexer_input.next - !lexer_input.lookahead_is_eof);
+}
+
+static void test_embedded_nul_and_eof(void) {
+  Scanner scanner = {0}, restored = {0};
+  const char quoted_label[] = "'EOF\0X'", terminator[] = "\nEOF\0X";
+  assert(token_bytes(&scanner, HEREDOC_START_IDENTIFIER, quoted_label,
+                     sizeof(quoted_label) - 1) == HEREDOC_START_IDENTIFIER);
+
+  char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  unsigned size = serialize(&scanner, state);
+  assert(size > SNAPSHOT_HEADER);
+  deserialize(&restored, state, size);
+  assert(restored.pending_size == scanner.pending_size);
+  assert(memcmp(restored.pending, scanner.pending, scanner.pending_size) == 0);
+
+  const unsigned char nul[] = {0};
+  assert(token(&restored, IMAGINARY_HEREDOC_START, "\r") == -1);
+  assert(token(&restored, IMAGINARY_HEREDOC_START, "\n") == IMAGINARY_HEREDOC_START);
+  assert(token_bytes(&restored, HEREDOC_CONTENT, nul, sizeof(nul)) == HEREDOC_CONTENT);
+  const char bare_cr[] = "\nEOF\0X\r";
+  assert(token_bytes(&restored, HEREDOC_CONTENT, bare_cr, sizeof(bare_cr) - 1) == HEREDOC_CONTENT);
+  assert(token_bytes(&restored, HEREDOC_CONTENT, terminator,
+                     sizeof(terminator) - 1) == HEREDOC_END_IDENTIFIER);
+
+  deserialize(&scanner, NULL, 0);
+  const enum TokenType delimited[] = {
+    STRING_SINGLE_Q_QUOTED_CONTENT, STRING_QQ_QUOTED_CONTENT, ELEMENT_IN_QW,
+    REGEX_PATTERN, SEARCH_REPLACE_CONTENT, TRANSLITERATION_CONTENT,
+  };
+  for (size_t i = 0; i < sizeof(delimited) / sizeof(delimited[0]); i++) {
+    assert(token_bytes(&scanner, delimited[i], nul, sizeof(nul)) == -1);
+    assert(token(&scanner, delimited[i], "") == -1);
+  }
+  assert(token_bytes(&scanner, STRING_SINGLE_QUOTED_CONTENT, nul,
+                     sizeof(nul)) == STRING_SINGLE_QUOTED_CONTENT);
+
+  // A literal NUL is not EOF. The automatic semicolon is emitted only at
+  // the true end of the bounded input.
+  assert(token_bytes(&scanner, AUTOMATIC_SEMICOLON, nul, sizeof(nul)) == -1);
+  assert(token_bytes(&scanner, AUTOMATIC_SEMICOLON, "", 0) == AUTOMATIC_SEMICOLON);
 }
 
 static void round_trip(const Scanner *scanner, Scanner *restored) {
@@ -225,6 +289,7 @@ int main(void) {
   test_scalar_digits(&scanner);
   test_qq_nesting();
   test_quote_contexts();
+  test_embedded_nul_and_eof();
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);
   unsigned length = serialize(&scanner, state);
@@ -250,8 +315,7 @@ int main(void) {
   assert(token(&restored, HEREDOC_CONTENT, "\n A") == HEREDOC_END_IDENTIFIER);
   assert(token(&restored, IMAGINARY_HEREDOC_START, "\n") == IMAGINARY_HEREDOC_START);
   assert(token(&restored, HEREDOC_CONTENT, "$x") == -1);
-  Input line = {.lexer = {.advance = next_char, .mark_end = mark}, .next = "some text $x"};
-  next_char(&line.lexer, false);
+  Input line = input("some text $x", strlen("some text $x"));
   const bool content[EXTERNAL_TOKEN_COUNT] = {[HEREDOC_CONTENT] = true};
   assert(scan(&restored, &line.lexer, content));
   assert(line.lexer.lookahead == '$');

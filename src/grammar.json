@@ -7005,7 +7005,8 @@
                   "type": "TOKEN",
                   "content": {
                     "type": "PATTERN",
-                    "value": "[^`]+"
+                    "value": "[\\x00-\\x5f\\x61-\\u{10fffe}]+",
+                    "flags": "u"
                   }
                 }
               ]
@@ -7463,13 +7464,15 @@
                           },
                           {
                             "type": "PATTERN",
-                            "value": "."
+                            "value": "[\\x00-\\x09\\x0b-\\u{10fffe}]",
+                            "flags": "u"
                           }
                         ]
                       },
                       {
                         "type": "PATTERN",
-                        "value": "[^\\]\\n\\\\]"
+                        "value": "[\\x00-\\x09\\x0b-\\x5b\\x5e-\\u{10fffe}]",
+                        "flags": "u"
                       }
                     ]
                   }
@@ -7489,13 +7492,15 @@
                 },
                 {
                   "type": "PATTERN",
-                  "value": "."
+                  "value": "[\\x00-\\x09\\x0b-\\u{10fffe}]",
+                  "flags": "u"
                 }
               ]
             },
             {
               "type": "PATTERN",
-              "value": "[^/\\\\\\[\\n]"
+              "value": "[\\x00-\\x09\\x0b-\\x2e\\x30-\\x5a\\x5d-\\u{10fffe}]",
+              "flags": "u"
             },
             {
               "type": "SEQ",
@@ -7742,11 +7747,13 @@
             "members": [
               {
                 "type": "PATTERN",
-                "value": "[^$\"\\\\]+"
+                "value": "[\\x00-\\x21\\x23\\x25-\\x5b\\x5d-\\u{10fffe}]+",
+                "flags": "u"
               },
               {
                 "type": "PATTERN",
-                "value": "\\\\[^\"$]"
+                "value": "\\\\[\\x00-\\x21\\x23\\x25-\\u{10fffe}]",
+                "flags": "u"
               },
               {
                 "type": "STRING",
@@ -11392,7 +11399,8 @@
           },
           {
             "type": "PATTERN",
-            "value": ".*"
+            "value": "[\\x00-\\x09\\x0b-\\u{10fffe}]*",
+            "flags": "u"
           }
         ]
       }

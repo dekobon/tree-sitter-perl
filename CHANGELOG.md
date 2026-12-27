@@ -8,6 +8,11 @@
   See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
 - Parse `$#$ref`, braced caret variables like `${^TAINT}`, and comments
   between the parts of `s{...}{...}` and `tr{...}{...}`.
+- Preserve embedded NUL bytes in comments, POD, data sections, heredocs,
+  quoted strings, word lists, regular expressions, substitutions, and
+  transliterations. Bare NUL bytes between statements remain syntax errors.
+  The lexer workaround excludes the Unicode noncharacter U+10FFFF from
+  comments, backticks, bare regexes, and escaped subscript strings.
 - Highlight auto-quoted `sub` and `require` as strings. Define `for`
   loop variables and signature parameters in `locals.scm`.
 - Highlight auto-quoted `for` and `foreach` as strings while preserving loop

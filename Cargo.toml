@@ -21,6 +21,7 @@ include = [
   "/src/*.c",
   "/src/*.json",
   "/src/tree_sitter/*.h",
+  "/tests/embedded_nul.rs",
   "/tests/incremental.rs",
 ]
 
