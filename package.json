@@ -1,6 +1,6 @@
 {
   "name": "@dekobon/tree-sitter-perl",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Perl grammar for Tree-sitter",
   "main": "bindings/node/index.js",
   "types": "bindings/node/index.d.ts",

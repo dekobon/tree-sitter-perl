@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0]
+## [2.0.1]
 
 - Parse wildcard globs, trailing-dot floats, `x=`, file-level `return`,
   `__PACKAGE__` method calls, named captures, slices, and calls named `method`
@@ -8,6 +8,14 @@
 - Recognize adjacent array and hash subscripts in interpolated strings and
   quote-like operators as hash keys. Keep `=cutlery` inside POD.
 - Correct the Node.js types for leaf nodes and child descriptors.
+- Preserve embedded NUL bytes in comments, POD, data sections, heredocs,
+  quoted strings, word lists, regular expressions, substitutions, and
+  transliterations. Bare NUL bytes between statements remain syntax errors.
+  The lexer workaround excludes the Unicode noncharacter U+10FFFF from
+  comments, backticks, bare regexes, and escaped subscript strings.
+- Update development dependencies and CI actions.
+
+## [2.0.0]
 
 - **Breaking:** namespace native symbols, headers and libraries, rename the
   Swift module to `DekobonTreeSitterPerl`, and move Go imports to
@@ -15,11 +23,6 @@
   See the [migration guide](https://github.com/dekobon/tree-sitter-perl/blob/v2.0.0/docs/migration.md).
 - Parse `$#$ref`, braced caret variables like `${^TAINT}`, and comments
   between the parts of `s{...}{...}` and `tr{...}{...}`.
-- Preserve embedded NUL bytes in comments, POD, data sections, heredocs,
-  quoted strings, word lists, regular expressions, substitutions, and
-  transliterations. Bare NUL bytes between statements remain syntax errors.
-  The lexer workaround excludes the Unicode noncharacter U+10FFFF from
-  comments, backticks, bare regexes, and escaped subscript strings.
 - Highlight auto-quoted `sub` and `require` as strings. Define `for`
   loop variables and signature parameters in `locals.scm`.
 - Highlight auto-quoted `for` and `foreach` as strings while preserving loop

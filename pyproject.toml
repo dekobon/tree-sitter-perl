@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dekobon-tree-sitter-perl"
 description = "Perl grammar for Tree-sitter"
-version = "2.0.0"
+version = "2.0.1"
 keywords = ["incremental", "parsing", "tree-sitter", "perl"]
 classifiers = [
   "Intended Audience :: Developers",
