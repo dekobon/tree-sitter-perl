@@ -122,6 +122,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -370,6 +374,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -654,6 +662,10 @@
           {
             "type": "unary_expression",
             "named": true
+          },
+          {
+            "type": "word_list_qw",
+            "named": true
           }
         ]
       },
@@ -735,6 +747,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -976,6 +992,10 @@
             "named": true
           },
           {
+            "type": "hash_dereference",
+            "named": true
+          },
+          {
             "type": "hash_variable",
             "named": true
           },
@@ -1107,6 +1127,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -1372,6 +1396,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -1616,6 +1644,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -1973,10 +2005,6 @@
             "named": false
           },
           {
-            "type": "X=",
-            "named": false
-          },
-          {
             "type": "^",
             "named": false
           },
@@ -2002,6 +2030,10 @@
           },
           {
             "type": "x",
+            "named": false
+          },
+          {
+            "type": "x=",
             "named": false
           },
           {
@@ -2112,6 +2144,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -2358,6 +2394,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -2598,6 +2638,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -2896,6 +2940,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -3270,7 +3318,7 @@
     },
     "children": {
       "multiple": false,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "call_expression_with_bareword",
@@ -3527,6 +3575,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -3687,6 +3739,11 @@
     }
   },
   {
+    "type": "floating_point",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "for_simple_statement",
     "named": true,
     "fields": {
@@ -3798,6 +3855,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -4039,6 +4100,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -4274,6 +4339,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -4713,6 +4782,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -4876,6 +4949,11 @@
     }
   },
   {
+    "type": "glob_expression",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "goto_expression",
     "named": true,
     "fields": {
@@ -4957,6 +5035,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -5258,6 +5340,10 @@
           {
             "type": "unary_expression",
             "named": true
+          },
+          {
+            "type": "word_list_qw",
+            "named": true
           }
         ]
       },
@@ -5339,6 +5425,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -5736,6 +5826,10 @@
           {
             "type": "unary_expression",
             "named": true
+          },
+          {
+            "type": "word_list_qw",
+            "named": true
           }
         ]
       }
@@ -5788,17 +5882,25 @@
             "named": true
           },
           {
+            "type": "hash_variable",
+            "named": true
+          },
+          {
             "type": "package_variable",
             "named": true
           },
           {
             "type": "scalar_variable",
             "named": true
+          },
+          {
+            "type": "special_scalar_variable",
+            "named": true
           }
         ]
       },
       "key": {
-        "multiple": false,
+        "multiple": true,
         "required": true,
         "types": [
           {
@@ -5823,6 +5925,10 @@
           },
           {
             "type": "dash_bareword",
+            "named": true
+          },
+          {
+            "type": "fat_comma",
             "named": true
           },
           {
@@ -5863,6 +5969,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {
@@ -5911,6 +6021,10 @@
           },
           {
             "type": "unary_expression",
+            "named": true
+          },
+          {
+            "type": "word_list_qw",
             "named": true
           }
         ]
@@ -5999,6 +6113,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -6246,6 +6364,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -6774,6 +6896,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -7136,6 +7262,10 @@
             "named": true
           },
           {
+            "type": "special_literal",
+            "named": true
+          },
+          {
             "type": "string_single_quoted",
             "named": true
           }
@@ -7488,6 +7618,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -7746,6 +7880,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -7990,6 +8128,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -8247,6 +8389,10 @@
         },
         {
           "type": "for_simple_statement",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -8546,6 +8692,10 @@
           "named": true
         },
         {
+          "type": "glob_expression",
+          "named": true
+        },
+        {
           "type": "goto_expression",
           "named": true
         },
@@ -8639,6 +8789,10 @@
         },
         {
           "type": "require_statement",
+          "named": true
+        },
+        {
+          "type": "return_expression",
           "named": true
         },
         {
@@ -9086,6 +9240,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -9321,6 +9479,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -9576,6 +9738,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -9827,6 +9993,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -10158,6 +10328,10 @@
           },
           {
             "type": "floating_point",
+            "named": true
+          },
+          {
+            "type": "glob_expression",
             "named": true
           },
           {
@@ -10575,6 +10749,10 @@
             "named": true
           },
           {
+            "type": "glob_expression",
+            "named": true
+          },
+          {
             "type": "goto_expression",
             "named": true
           },
@@ -10957,6 +11135,10 @@
         },
         {
           "type": "floating_point",
+          "named": true
+        },
+        {
+          "type": "glob_expression",
           "named": true
         },
         {
@@ -11624,10 +11806,6 @@
     "named": false
   },
   {
-    "type": "->[",
-    "named": false
-  },
-  {
     "type": ".",
     "named": false
   },
@@ -11749,10 +11927,6 @@
   },
   {
     "type": "UNITCHECK",
-    "named": false
-  },
-  {
-    "type": "X=",
     "named": false
   },
   {
@@ -11884,19 +12058,11 @@
     "named": true
   },
   {
-    "type": "floating_point",
-    "named": true
-  },
-  {
     "type": "for",
     "named": false
   },
   {
     "type": "foreach",
-    "named": false
-  },
-  {
-    "type": "func",
     "named": false
   },
   {
@@ -11965,10 +12131,6 @@
   },
   {
     "type": "m",
-    "named": false
-  },
-  {
-    "type": "method",
     "named": false
   },
   {
@@ -12133,6 +12295,10 @@
   },
   {
     "type": "x",
+    "named": false
+  },
+  {
+    "type": "x=",
     "named": false
   },
   {

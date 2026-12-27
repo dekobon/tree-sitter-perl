@@ -2,6 +2,13 @@
 
 ## [2.0.0]
 
+- Parse wildcard globs, trailing-dot floats, `x=`, file-level `return`,
+  `__PACKAGE__` method calls, named captures, slices, and calls named `method`
+  or `func`. Apply exponentiation before unary minus.
+- Recognize adjacent array and hash subscripts in interpolated strings and
+  quote-like operators as hash keys. Keep `=cutlery` inside POD.
+- Correct the Node.js types for leaf nodes and child descriptors.
+
 - **Breaking:** namespace native symbols, headers and libraries, rename the
   Swift module to `DekobonTreeSitterPerl`, and move Go imports to
   `github.com/dekobon/tree-sitter-perl/v2/bindings/go`.

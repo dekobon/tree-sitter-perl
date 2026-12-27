@@ -21,6 +21,7 @@
     "generate": "tree-sitter generate",
     "lint": "eslint grammar.js bindings/node/*.js test/*.mjs",
     "test": "tree-sitter test",
+    "test:types": "tsc --strict --noEmit --module nodenext --types node test/node-types.ts",
     "test:scaling": "node test/dash-key-scaling.mjs",
     "example": "tree-sitter parse examples/* --quiet --stat",
     "prebuildify": "prebuildify --napi --strip --name tree-sitter-perl"
@@ -59,10 +60,12 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "node-gyp": "^13.2.0",
     "prebuildify": "^6.0.1",
     "tree-sitter-cli": "^0.27.3",
+    "typescript": "5.9.3",
     "web-tree-sitter": "0.27.3"
   }
 }

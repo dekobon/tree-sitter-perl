@@ -87,6 +87,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: '1.99.0'
+          components: clippy, rustfmt
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -146,6 +150,8 @@ jobs:
         cache: 'npm'
     - run: npm ci
     - run: npm run lint
+      if: runner.os == 'Linux' && matrix.node-version == '24.x'
+    - run: npm run test:types
       if: runner.os == 'Linux' && matrix.node-version == '24.x'
     - run: npm run generate
     - name: Check generation and save a reviewable patch on drift

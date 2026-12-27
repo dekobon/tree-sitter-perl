@@ -21,3 +21,23 @@ my $string = "This is a string with # in it";
 (source_file
   (binary_expression (variable_declaration (scope) (scalar_variable)) (string_double_quoted)) 
 )
+
+==================================================
+POD =cut requires a command boundary
+==================================================
+
+=pod
+=cutlery
+still pod
+=cut
+my $x = 1;
+
+---
+
+(source_file
+  (pod_statement)
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (integer)))

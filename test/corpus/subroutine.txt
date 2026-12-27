@@ -90,3 +90,30 @@ sub Run (&&) {
     (block)
   )
 )
+
+==================================================
+calls named method or func versus signature definition
+==================================================
+
+method(1);
+func;
+method foo($x) {}
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      (identifier))
+    (array
+      (integer)))
+  (call_expression_with_bareword
+    (identifier))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      (identifier))
+    (function_definition_without_sub
+      (identifier)
+      (function_signature
+        (scalar_variable))
+      (block))))

@@ -35,6 +35,8 @@ case "$1" in
     if [[ -z $tag ]]; then
       go mod edit -replace "$repo/v2=$root"
       tag=v2.0.0
+    else
+      export GONOPROXY="${GONOPROXY:-${GOPRIVATE:-}},$repo/v2"
     fi
     go get "$repo/v2/bindings/go@$tag" github.com/tree-sitter/go-tree-sitter@v0.25.0
     go run . | grep require_statement

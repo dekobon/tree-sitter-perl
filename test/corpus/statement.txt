@@ -25,3 +25,16 @@ use constant SOUL_MATE => 'SCORPIO';
 (source_file
   (use_constant_statement (identifier) (fat_comma) (string_single_quoted) )
 ) 
+
+==================================================
+file-scope return statement
+==================================================
+
+return wantarray;
+
+---
+
+(source_file
+  (return_expression
+    (call_expression_with_bareword
+      (identifier))))

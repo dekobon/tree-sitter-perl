@@ -9,7 +9,7 @@ import zipfile
 from email.parser import BytesHeaderParser
 from pathlib import Path
 
-from validate import NAME, NPM, check
+from validate import NAME, NPM, check, validate
 
 MODULE = NAME.replace("-", "_")
 QUERIES = {
@@ -140,9 +140,13 @@ def check_archive(path, prefix, extra, tracked):
                 name in tracked or name in generated,
                 f"untracked archive member: {name}",
             )
-            if name.startswith(("src/", "bindings/c/native/", "queries/")):
+            # Cargo normalizes the manifest and ships the original beside it.
+            source = name
+            if path.suffix == ".crate" and name == "Cargo.toml.orig":
+                source = "Cargo.toml"
+            if source in tracked and not (path.suffix == ".crate" and name == "Cargo.toml"):
                 check(
-                    archive.extractfile(entry).read() == Path(name).read_bytes(),
+                    archive.extractfile(entry).read() == Path(source).read_bytes(),
                     f"source drift: {name}",
                 )
             check(not name.endswith((".o", ".obj", ".a", ".so", ".dll", ".pyc")), name)
@@ -175,7 +179,9 @@ def check_archive(path, prefix, extra, tracked):
 
 def inventory(directory, version):
     tracked = set(
-        subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+        subprocess.check_output(["git", "ls-files", "-z"], text=True)
+        .rstrip("\0")
+        .split("\0")
     )
     base = f"{NAME}-{version}"
     python = f"{MODULE}-{version}"
@@ -210,7 +216,7 @@ def inventory(directory, version):
     check_archive(
         directory / f"{base}.crate",
         base,
-        {"Cargo.lock", "Cargo.toml", "bindings/rust/lib.rs"},
+        {"Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "bindings/rust/lib.rs"},
         tracked,
     )
     check_archive(
@@ -226,9 +232,16 @@ def inventory(directory, version):
         tracked,
     )
     check(
+        (directory / f"{NAME}.wasm").read_bytes().startswith(b"\x00asm\x01\x00\x00\x00"),
+        f"invalid wasm: {NAME}.wasm",
+    )
+    check(
         json.loads((directory / "sbom.spdx.json").read_text())["packages"], "empty SBOM"
     )
-    check((directory / "release-notes.md").read_text().strip(), "missing notes")
+    check(
+        (directory / "release-notes.md").read_text().strip() == validate(f"v{version}"),
+        "release-notes.md mismatch",
+    )
     lines = [f"{digest(directory / name)}  {name}\n" for name in sorted(files)]
     (directory / "SHA256SUMS").write_text("".join(lines))
 

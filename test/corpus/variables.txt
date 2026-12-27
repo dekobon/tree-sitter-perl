@@ -118,3 +118,49 @@ ${$ref};
   (scalar_variable)
   (scalar_dereference
     (scalar_variable)))
+
+==================================================
+Special hashes and key/value slices
+==================================================
+
+$+{name};
+$-{name};
+my %ks = %h{qw(a b)};
+%$r[0, 1];
+my @v = @h{"a", "b"};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (special_scalar_variable)
+    (identifier))
+  (hash_access_variable_simple
+    (special_scalar_variable)
+    (identifier))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (hash_variable))
+    (hash_access_variable_simple
+      (hash_variable)
+      (word_list_qw
+        (start_delimiter_qw)
+        (list_item)
+        (list_item)
+        (end_delimiter_qw))))
+  (array_access_variable
+    (hash_dereference
+      (scalar_variable))
+    (integer)
+    (normal_comma)
+    (integer))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (array_variable))
+    (hash_access_variable_simple
+      (array_variable)
+      (string_double_quoted)
+      (normal_comma)
+      (string_double_quoted))))

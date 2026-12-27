@@ -79,11 +79,17 @@ def validate(tag=None):
         text = Path(path).read_text()
         for fragment in fragments:
             check(fragment in text, f"{path}: expected {fragment!r}")
-    sections = re.split(r"^## ", Path("CHANGELOG.md").read_text(), flags=re.M)
-    (notes,) = [
+    return release_notes(Path("CHANGELOG.md").read_text(), version)
+
+
+def release_notes(text, version):
+    sections = re.split(r"^## ", text, flags=re.M)[1:]
+    matches = [
         s.split("\n", 1)[1].strip() for s in sections if s.startswith(f"[{version}]\n")
     ]
-    check(notes, "empty release notes")
+    check(len(matches) == 1, f"CHANGELOG.md: expected one ## [{version}] section")
+    (notes,) = matches
+    check(notes, f"CHANGELOG.md: empty release notes for {version}")
     return notes
 
 

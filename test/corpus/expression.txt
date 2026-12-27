@@ -844,3 +844,31 @@ $n == 0 || $x isa Foo;
     (binary_expression
       (scalar_variable)
       (call_expression_with_bareword (identifier)))))
+
+==================================================
+repetition assignment, negative exponentiation, and 0o octal
+==================================================
+
+$s x= 3;
+my $n = -2 ** 2;
+my $o = 0o17;
+
+---
+
+(source_file
+  (binary_expression
+    (scalar_variable)
+    (integer))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (unary_expression
+      (binary_expression
+        (integer)
+        (integer))))
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (scalar_variable))
+    (octal)))

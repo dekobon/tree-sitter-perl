@@ -4,6 +4,7 @@
 
 typedef struct {
   TSLexer lexer;
+  const unsigned char *current;
   const unsigned char *next;
   const unsigned char *end;
   bool lookahead_is_eof;
@@ -12,8 +13,36 @@ typedef struct {
 static void next_char(TSLexer *lexer, bool skip) {
   (void)skip;
   Input *input = (Input *)lexer;
+  input->current = input->next;
   if (input->next < input->end) {
-    lexer->lookahead = *input->next++;
+    const unsigned char *p = input->next;
+    size_t rem = (size_t)(input->end - p);
+    uint32_t cp = 0xFFFD;
+    size_t len = 1;
+    if (p[0] < 0x80) {
+      cp = p[0];
+    } else if ((p[0] & 0xE0) == 0xC0 && rem >= 2 &&
+               (p[1] & 0xC0) == 0x80 && p[0] >= 0xC2) {
+      cp = ((uint32_t)(p[0] & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F);
+      len = 2;
+    } else if ((p[0] & 0xF0) == 0xE0 && rem >= 3 &&
+               (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 &&
+               !(p[0] == 0xE0 && p[1] < 0xA0) &&
+               !(p[0] == 0xED && p[1] >= 0xA0)) {
+      cp = ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) |
+           (uint32_t)(p[2] & 0x3F);
+      len = 3;
+    } else if (p[0] >= 0xF0 && p[0] <= 0xF4 && rem >= 4 &&
+               (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 &&
+               (p[3] & 0xC0) == 0x80 &&
+               !(p[0] == 0xF0 && p[1] < 0x90) &&
+               !(p[0] == 0xF4 && p[1] >= 0x90)) {
+      cp = ((uint32_t)(p[0] & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) |
+           ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F);
+      len = 4;
+    }
+    input->next += len;
+    lexer->lookahead = (int32_t)cp;
     input->lookahead_is_eof = false;
   } else {
     lexer->lookahead = 0;
@@ -31,6 +60,7 @@ static bool eof(const TSLexer *lexer) {
 static Input input(const void *text, size_t length) {
   Input result = {
     .lexer = {.advance = next_char, .mark_end = mark, .eof = eof},
+    .current = text,
     .next = text,
     .end = (const unsigned char *)text + length,
   };
@@ -58,11 +88,9 @@ static void test_braced_elements(Scanner *scanner) {
 }
 
 static void test_scalar_digits(Scanner *scanner) {
-  // Seed the first lookahead directly: next_char reads only single bytes.
-  const int32_t unicode[] = {0x0660, 0x1D7D8, 0x390C3, 0x10FFFF, 0};
-  for (unsigned i = 0; unicode[i]; i++) {
-    Input lexer_input = input("x", 1);
-    lexer_input.lexer.lookahead = unicode[i];
+  const char *unicode_utf8[] = {"\xD9\xA0", "\xF0\x9D\x9F\x98", "\xF0\xB9\x83\x83", "\xF4\x8F\xBF\xBF", NULL};
+  for (unsigned i = 0; unicode_utf8[i]; i++) {
+    Input lexer_input = input(unicode_utf8[i], strlen(unicode_utf8[i]));
     assert(!isSpecialVariableIdentifier(&lexer_input.lexer));
   }
   assert(token(scanner, SCALAR_VARIABLE_EXTERNAL, "0a") == SCALAR_VARIABLE_EXTERNAL);
@@ -78,7 +106,7 @@ static const char *scan_text(Scanner *scanner, enum TokenType expected, const ch
   valid[expected] = true;
   Input lexer_input = input(text, strlen(text));
   *symbol = scan(scanner, &lexer_input.lexer, valid) ? (int)lexer_input.lexer.result_symbol : -1;
-  return (const char *)(lexer_input.next - !lexer_input.lookahead_is_eof);
+  return (const char *)lexer_input.current;
 }
 
 static void test_embedded_nul_and_eof(void) {
@@ -370,6 +398,13 @@ int main(void) {
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach::test() => 1") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreach my $x (@a)") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "foreachx => 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "y => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "my => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "y=a=b=") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "my_var => 1") == -1);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "y}") == KEYWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, " __DATA__ }") == KEYWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "q{foo}") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, " not=>1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and\n=> 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not # c\n=> 1") == KEYWORD_BEFORE_COMMA);
@@ -403,5 +438,15 @@ int main(void) {
   const char snapshot[] = {0, 0, 0, 0, 2, 5, 0, 0, '\xC4', 1};
   deserialize(&restored, snapshot, sizeof(snapshot));
   assert(token(&restored, HEREDOC_CONTENT, "\nD") == HEREDOC_CONTENT);
-  assert(token(&restored, HEREDOC_CONTENT, "\n\xC4") == HEREDOC_END_IDENTIFIER);
+  assert(token(&restored, HEREDOC_CONTENT, "\n\xC3\x84") == HEREDOC_END_IDENTIFIER);
+
+  // POD termination requires a command boundary after `=cut`.
+  int symbol = 0;
+  const char *rest_pod = scan_text(&scanner, POD_CONTENT, "\n=cutlery\nstill pod\n=cut\nmy $x = 1;\n", &symbol);
+  assert(symbol == POD_CONTENT && strcmp(rest_pod, "\nmy $x = 1;\n") == 0);
+  rest_pod = scan_text(&scanner, POD_CONTENT, "\n=cut_foo\n1;", &symbol);
+  assert(symbol == POD_CONTENT && strcmp(rest_pod, "\n1;") == 0);
+  assert(tree_sitter_perl_external_scanner_serialize(NULL, state) == 0);
+  tree_sitter_perl_external_scanner_deserialize(NULL, state, 0);
+  assert(!tree_sitter_perl_external_scanner_scan(NULL, NULL, NULL));
 }

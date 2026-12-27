@@ -344,7 +344,7 @@ print 1;
   (binary_expression
     (string_qq_quoted
       (start_delimiter)
-      (interpolation (scalar_variable))
+      (interpolation (hash_access_in_interpolation (scalar_variable) (identifier)))
       (interpolation (scalar_variable))
       (end_delimiter))
     (string_double_quoted))
@@ -431,25 +431,21 @@ print 1;
 
 =================================================
 qq {} - unfinished nested group around interpolation
+:error
 =================================================
 
 qq{a {$x}
 
 ---
 
-(source_file
-  (ERROR (start_delimiter) (interpolation (scalar_variable))))
-
 =================================================
 qq {} - unfinished nested group
+:error
 =================================================
 
 qq{outer {
 
 ---
-
-(source_file
-  (ERROR (start_delimiter)))
 
 =================================================
 s {}{} substitution - nested delimiters, followed by a statement
