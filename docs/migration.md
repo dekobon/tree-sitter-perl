@@ -21,6 +21,12 @@ names to allow parallel installations. Use the [binding examples](../README.md#l
 
 ## Syntax trees and queries
 
+- Signed numbers now use `unary_expression` around the operand. A wildcard
+  glob such as `<*.pl>` produces `glob_expression`.
+- In double quotes, `qq`, `qx`, and interpolating heredocs, `$a[0]` and `$h{k}`
+  now produce `array_access_in_interpolation` and `hash_access_in_interpolation`.
+  In `${name}[0]`, the brackets remain literal text.
+
 - For `$ref->$#*`, match `length_expression` with an `array_reference` field
   and an `array_last_index` child. The prefix form `$#array` keeps its existing tree.
 - In strings, `${name}` spans the whole variable. Nested `qq` and `qx` groups

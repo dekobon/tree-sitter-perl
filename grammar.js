@@ -46,9 +46,6 @@ const PRECEDENCE = {
   OR_XOR: 60,
   // end of operators
 
-  HASH: 12,
-  ARRAY: 11,
-
   ESCAPE_SEQ: 10,
 
   LOWEST: 1
@@ -80,7 +77,10 @@ export default grammar({
     [$.function_prototype, $.array],
     [$.array_access_variable, $.array_ref],
     [$._variables, $.array_dereference],
+    [$._variables, $.hash_dereference],
     [$.hash_ref, $.array_dereference],
+    [$.hash_ref, $.hash_dereference],
+    [$.function_definition_without_sub, $.call_expression_with_bareword],
     [$._expression, $.call_expression_with_spaced_args],
   ],
 
@@ -120,9 +120,13 @@ export default grammar({
     $._automatic_semicolon,
     // words that Perl quotes: and => 1, not => 1, -foo => 1 and $h{-foo}
     $._keyword_before_comma,
+    $._keyword_in_subscript,
     $._dash_bareword_before_comma,
     $._dash_bareword_in_subscript,
     $._qq_delimiter_variable,
+    $._trailing_dot_float,
+    $._interpolated_index,
+    $._interpolated_key,
   ],
   
   extras: $ => [
@@ -154,6 +158,7 @@ export default grammar({
       $.use_parent_statement,
 
       $._expression_statement,
+      seq($.return_expression, $.semi_colon),
 
       $._declaration,
 
@@ -611,7 +616,7 @@ export default grammar({
 
     block: $ => prec.left(PRECEDENCE.TERM, seq(
       '{',
-      repeat(choice($._statement, $._block_statements)),
+      repeat(choice($._statement, $.loop_control_statement)),
       '}',
       optional($.semi_colon), // TODO: make semi_colon just appear anywhere
     )),
@@ -649,13 +654,6 @@ export default grammar({
       field('label', $.identifier),
       ':',
     )),
-
-    _block_statements: $ => choice(
-      // $._statement,
-      // commaSeparated($, $._expression),
-      seq($.return_expression, $.semi_colon),
-      $.loop_control_statement,
-    ),
 
     loop_control_statement: $ => seq(
       $.loop_control_keyword,
@@ -1113,7 +1111,7 @@ export default grammar({
         '^=',
         '^.=',
         '//=',
-        'X=',
+        'x=',
       ].map((operator) => 
         seq(
           field('variable', $._expression),
@@ -1157,11 +1155,13 @@ export default grammar({
     // end of operators
 
     _i_o_operator: $ => choice(
+      $.glob_expression,
       $.standard_input,
       $.file_handle,
       $.standard_input_to_identifier,
       $.standard_input_to_variable,
     ),
+    glob_expression: $ => seq('<', token.immediate(/[^<>\s*?]*[*?][^<>\s]*/), token.immediate('>')),
     standard_input: $ => choice(
       /<>/,
       /<<>>/,
@@ -1201,7 +1201,7 @@ export default grammar({
     )),
 
     call_expression_with_sub: $ => prec.left(PRECEDENCE.LOWEST, seq(
-      choice('method', 'func', $.call_expression_with_bareword),
+      $.call_expression_with_bareword,
       field('args', $.function_definition_without_sub),
     )),
 
@@ -1228,7 +1228,7 @@ export default grammar({
     //   $._call_expression_common,
     // )),
 
-    call_expression_with_bareword: $ => prec.left(PRECEDENCE.LOWEST, seq(
+    call_expression_with_bareword: $ => prec(PRECEDENCE.LOWEST, seq(
       optional($._and_before_sub),
       optional(seq(
         field('package_name', $.package_name),
@@ -1243,7 +1243,12 @@ export default grammar({
 
     method_invocation: $ => prec.left(PRECEDENCE.ARROW_OPERATOR, seq(
       choice(
-        field('package_name', choice($.identifier, $.package_name, $.string_single_quoted)),
+        field('package_name', choice(
+          $.identifier,
+          $.package_name,
+          $.string_single_quoted,
+          alias('__PACKAGE__', $.special_literal),
+        )),
         field('object', $.scalar_variable),
         field('string', $._interpolatable_string),
         field('object_return_value', getLValueRules($)),
@@ -1346,19 +1351,11 @@ export default grammar({
       $.string_qq_quoted,
     ),
 
-    _resolves_to_digit: $ => choice(
-      $.string_single_quoted,
-      $.string_q_quoted,
-      // TODO: handle escape sequences
-      $.string_qq_quoted,
-      $._numeric_literals,
-    ),
-
     _array_type: $ => choice(
       $.array,
       $.word_list_qw,
     ),
-    
+
     _numeric_literals: $ => choice(
       $.integer,
       $.floating_point,
@@ -1367,12 +1364,11 @@ export default grammar({
       $.octal,
     ),
 
-    integer: $ => /-?\d+(_\d+)*/,
-    floating_point: $ => /-?\d+(_\d+)*\.\d+(_\d+)*/,
-    // copied shamelessly from https://stackoverflow.com/questions/638565/parsing-scientific-notation-sensibly
-    scientific_notation: $ => /[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?/,
-    hexadecimal: $ => /0[xX][0-9a-fA-F]+/,
-    octal: $ => /0[1-7][0-7]*/,
+    integer: $ => /\d+(_\d+)*/,
+    floating_point: $ => choice($._trailing_dot_float, /(?:\d+(_\d+)*\.\d+(_\d+)*|\.\d+(_\d+)*)/),
+    scientific_notation: $ => /(?:\d+(_\d+)*(?:\.(?:\d+(_\d+)*)?)?|\.\d+(_\d+)*)[eE][+-]?\d+(_\d+)*/,
+    hexadecimal: $ => /0[xX]_?[0-9a-fA-F]+(_[0-9a-fA-F]+)*/,
+    octal: $ => /0(?:[oO]_?[0-7]+(_[0-7]+)*|[0-7_]*[0-7]+)/,
 
     version: $ => choice(
       /v\d+(\.\d+)+(_\d+)*/,  // v5.24.1
@@ -1595,35 +1591,17 @@ export default grammar({
       getHashKeyValues($), $._quoted_subscript,
     )), '}'),
 
-    // print "${\(hello())}";
-    // function_call_in_interpolation: $ => seq(
-    //   '$', '{', '\\{', '(',
-    //   $.call_expression_with_args_without_brackets,
-    //   ')', '}'
-    // ),
-
-    hash_access_in_interpolation: $ => prec(PRECEDENCE.HASH, seq(
-      $.scalar_variable,
-      repeat1(seq(
-        optional($.arrow_operator),
-        '{',
-        field('hash_key', choice($.identifier, $.scalar_variable, $._string)),
-        '}',
-      )),
-    )),
-
-    array_access_in_interpolation: $ => prec(PRECEDENCE.ARRAY, seq(
-      $.scalar_variable,
-      repeat1(seq(
-        choice(
-          token.immediate('->['),
-          token.immediate('[')
-        ),
-        token.immediate('['),
-        field('index', choice($._resolves_to_digit, $.scalar_variable, $._string)),
-        ']',
-      )),
-    )),
+    // A closing brace in ${name} ends the interpolation even before [0].
+    _string_index: $ => seq($._interpolated_index, field('index', $._expression), ']'),
+    _string_key: $ => seq($._interpolated_key, field('hash_key', getHashKeyValues($)), '}'),
+    hash_access_in_interpolation: $ => seq(
+      alias($._unbraced_scalar, $.scalar_variable),
+      $._string_key, repeat(choice($._string_index, $._string_key)),
+    ),
+    array_access_in_interpolation: $ => seq(
+      alias($._unbraced_scalar, $.scalar_variable),
+      $._string_index, repeat(choice($._string_index, $._string_key)),
+    ),
 
     _boolean: $ => choice(
       $.true,
@@ -1640,8 +1618,9 @@ export default grammar({
       ),
     )),
 
+    _unbraced_scalar: $ => seq('$', $._scalar_variable_external),
     scalar_variable: $ => prec.left(PRECEDENCE.TERM, choice(
-      seq('$', $._scalar_variable_external),
+      $._unbraced_scalar,
       // Match the complete name or leave the contents to scalar_dereference.
       // Consuming only the identifier would hide the call in ${foo()}.
       /\$\{[\p{L}_][\p{L}\p{N}_]*\}/,
@@ -1656,6 +1635,7 @@ export default grammar({
         $._variables,
         $.length_expression,
         $.array_dereference,
+        $.hash_dereference,
         $.array_ref,
 
         $._access_variables,
@@ -1695,8 +1675,11 @@ export default grammar({
     hash_access_variable_simple: $ => prec.left(PRECEDENCE.TERM, seq(
       field('hash_variable', getHashKeySimpleLeft($)),
       '{',
-      field('key', getHashKeyValues($)),
-      // field('key', commaSeparated($, $._expression)),
+      field('key', prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
+        getHashKeyValues($),
+        repeat(seq($._comma_operator, getHashKeyValues($))),
+        optional($._comma_operator),
+      ))),
       '}',
     )),
 
@@ -1989,10 +1972,12 @@ function getLValueRules($) {
 function getHashKeyValues($) {
   return choice(
     $.keywords_in_hash_key,
+    alias($._keyword_in_subscript, $.keywords_in_hash_key),
     alias(choice('for', 'foreach'), $.keywords_in_hash_key),
     alias($._dash_bareword_in_subscript, $.dash_bareword),
     $.unary_expression,
     $.array,
+    $.word_list_qw,
     $.call_expression_with_args_with_brackets,
     // $.call_expression_with_spaced_args,
     $._variables,
@@ -2009,9 +1994,11 @@ function getHashKeyValues($) {
 function getHashKeySimpleLeft($) {
   return choice(
     $.array_variable,
+    $.hash_variable,
     $.array,
     $._access_variables,
     $.scalar_variable,
+    $.special_scalar_variable,
     $.hash_dereference,
     $.array_dereference,
     $.package_variable,

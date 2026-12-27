@@ -37,9 +37,13 @@ enum TokenType {
   DATA_NOT_FOR_COMPILER,
   AUTOMATIC_SEMICOLON,
   KEYWORD_BEFORE_COMMA,
+  KEYWORD_IN_SUBSCRIPT,
   DASH_BAREWORD_BEFORE_COMMA,
   DASH_BAREWORD_IN_SUBSCRIPT,
   QQ_DELIMITER_VARIABLE,
+  TRAILING_DOT_FLOAT,
+  INTERPOLATED_INDEX,
+  INTERPOLATED_KEY,
   EXTERNAL_TOKEN_COUNT,
 };
 
@@ -541,6 +545,30 @@ static bool is_file_test_letter(int32_t c) {
   return c > 0 && c < 128 && strchr("rwxoRWXOezsfdlpSbctugkTBMAC", c);
 }
 
+static bool is_autoquoted_keyword(const char *word, size_t len) {
+  switch (len) {
+    case 1:
+      return word[0] == 'm' || word[0] == 'q' || word[0] == 's' || word[0] == 'y';
+    case 2:
+      return memcmp(word, "my", 2) == 0 || memcmp(word, "qq", 2) == 0 ||
+             memcmp(word, "qr", 2) == 0 || memcmp(word, "qw", 2) == 0 ||
+             memcmp(word, "qx", 2) == 0 || memcmp(word, "tr", 2) == 0;
+    case 3:
+      return memcmp(word, "and", 3) == 0 || memcmp(word, "for", 3) == 0 ||
+             memcmp(word, "not", 3) == 0 || memcmp(word, "our", 3) == 0;
+    case 4:
+      return memcmp(word, "goto", 4) == 0;
+    case 5:
+      return memcmp(word, "bless", 5) == 0 || memcmp(word, "local", 5) == 0;
+    case 7:
+      return memcmp(word, "__END__", 7) == 0 || memcmp(word, "foreach", 7) == 0;
+    case 8:
+      return memcmp(word, "__DATA__", 8) == 0;
+    default:
+      return false;
+  }
+}
+
 // Perl quotes a word before `=>` and a word alone in a hash subscript, and
 // keeps a leading dash: `and => 1`, `-foo => 1`, `$h{-foo}`. The grammar
 // cannot tell these from the operators `and`, `not` and `-X`, so look ahead
@@ -573,18 +601,15 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
       if (!is_identifier(lexer)) return false;
     }
   } else {
-    if (!valid_symbols[KEYWORD_BEFORE_COMMA]) return false;
-    const char *word = first == 'a' ? "and" : first == 'f' ? "for" : "not";
-    while (*word) {
-      if (lexer->lookahead != *word++) return false;
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT]) return false;
+    char word[16];
+    size_t len = 0;
+    while (is_identifier(lexer)) {
+      if (len >= sizeof(word) || lexer->lookahead <= 0 || lexer->lookahead >= 128) return false;
+      word[len++] = (char)lexer->lookahead;
       advance(lexer);
     }
-    if (first == 'f' && lexer->lookahead == 'e') {
-      for (word = "each"; *word; word++) {
-        if (lexer->lookahead != *word) return false;
-        advance(lexer);
-      }
-    }
+    if (!is_autoquoted_keyword(word, len)) return false;
   }
   lexer->mark_end(lexer);
 
@@ -604,8 +629,13 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
   }
 
   if (lexer->lookahead == '}') {
-    if (!dash || !in_subscript) return false;
-    lexer->result_symbol = DASH_BAREWORD_IN_SUBSCRIPT;
+    if (dash) {
+      if (!in_subscript) return false;
+      lexer->result_symbol = DASH_BAREWORD_IN_SUBSCRIPT;
+      return true;
+    }
+    if (!valid_symbols[KEYWORD_IN_SUBSCRIPT]) return false;
+    lexer->result_symbol = KEYWORD_IN_SUBSCRIPT;
     return true;
   }
   if (lexer->lookahead != '=') return false;
@@ -615,6 +645,7 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     if (!before_comma) return false;
     lexer->result_symbol = DASH_BAREWORD_BEFORE_COMMA;
   } else {
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA]) return false;
     lexer->result_symbol = KEYWORD_BEFORE_COMMA;
   }
   return true;
@@ -651,6 +682,22 @@ static bool scan_braced_element_name(TSLexer *lexer) {
   return true;
 }
 
+static bool scan_trailing_dot_float(TSLexer *lexer) {
+  do {
+    if (!is_ascii_digit(lexer->lookahead)) return false;
+    do advance(lexer); while (is_ascii_digit(lexer->lookahead));
+    if (lexer->lookahead != '_') break;
+    advance(lexer);
+  } while (true);
+  if (lexer->lookahead != '.') return false;
+  advance(lexer);
+  // Leave ranges, fractional digits and exponents to the generated lexer.
+  const int32_t c = lexer->lookahead;
+  if (c == '.' || is_ascii_digit(c) || c == 'e' || c == 'E') return false;
+  lexer->result_symbol = TRAILING_DOT_FLOAT;
+  return true;
+}
+
 static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   // on ERROR, external scanner is called with all valid_symbols to be true.
   // so for our usecase we need this logic.
@@ -668,6 +715,33 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       && valid_symbols[START_DELIMITER_SLASH]
       && valid_symbols[AUTOMATIC_SEMICOLON]) {
     return false;
+  }
+
+  // Prefer adjacent subscripts to string text. In a regex, [ and { can
+  // instead start a character class or a quantifier.
+  if ((valid_symbols[INTERPOLATED_INDEX] || valid_symbols[INTERPOLATED_KEY]) &&
+      (valid_symbols[STRING_DOUBLE_QUOTED_CONTENT] || valid_symbols[STRING_QQ_QUOTED_CONTENT] ||
+       valid_symbols[HEREDOC_CONTENT])) {
+    const int32_t end = valid_symbols[STRING_QQ_QUOTED_CONTENT] ? scanner->end_delimiter_char : 0;
+    bool arrow = lexer->lookahead == '-' && end != '-';
+    if (arrow) {
+      // Fall back to just the dash if the arrow has no subscript.
+      lexer->result_symbol = valid_symbols[STRING_DOUBLE_QUOTED_CONTENT] ? STRING_DOUBLE_QUOTED_CONTENT :
+                             valid_symbols[STRING_QQ_QUOTED_CONTENT] ? STRING_QQ_QUOTED_CONTENT : HEREDOC_CONTENT;
+      advance(lexer);
+      lexer->mark_end(lexer);
+      if (lexer->lookahead != '>' || end == '>') return true;
+      advance(lexer);
+    }
+    const int32_t c = lexer->lookahead;
+    if ((c == '[' && valid_symbols[INTERPOLATED_INDEX]) ||
+        (c == '{' && valid_symbols[INTERPOLATED_KEY])) {
+      lexer->result_symbol = c == '[' ? INTERPOLATED_INDEX : INTERPOLATED_KEY;
+      advance(lexer);
+      lexer->mark_end(lexer);
+      return true;
+    }
+    if (arrow) return true;
   }
 
   if (valid_symbols[BRACED_ELEMENT_NAME] &&
@@ -1003,37 +1077,22 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
 
   if (valid_symbols[POD_CONTENT]) {
+    lexer->result_symbol = POD_CONTENT;
     while (!lexer->eof(lexer)) {
-      lexer->result_symbol = POD_CONTENT;
-
-      // if it is =cut that marks the end of pod content
-      // it should be newline with no spaces before
-      if (lexer->lookahead == '\n') {
-        lexer->advance(lexer, false);
-        if (lexer->lookahead == '=') {
-          lexer->advance(lexer, false);
-          if (lexer->lookahead == 'c') {
-            lexer->advance(lexer, false);
-            if (lexer->lookahead == 'u') {
-              lexer->advance(lexer, false);
-              if (lexer->lookahead == 't') {
-                lexer->advance(lexer, false);
-                while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
-                  lexer->advance(lexer, false);
-                }
-                lexer->mark_end(lexer);
-                return true;
-              }
-            }
-          }
-        }
+      while (!lexer->eof(lexer) && lexer->lookahead != '\n') advance(lexer);
+      if (lexer->eof(lexer)) break;
+      advance(lexer);
+      const char *command = "=cut";
+      while (*command && lexer->lookahead == *command) {
+        advance(lexer);
+        command++;
       }
-      else {
-        lexer->advance(lexer, false);
-      }
+      // Perl ends POD at =cut0 and =cut_foo, but keeps =cutlery in POD.
+      const int32_t c = lexer->lookahead;
+      if (*command || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) continue;
+      while (!lexer->eof(lexer) && lexer->lookahead != '\n') advance(lexer);
+      break;
     }
-
-    // or if it end of the file also, mark the end of pod content
     lexer->mark_end(lexer);
     return true;
   }
@@ -1047,11 +1106,13 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     lexer->mark_end(lexer);
     return true;
   }
-  if (valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_BEFORE_COMMA] ||
-      valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
+  if (valid_symbols[TRAILING_DOT_FLOAT] || valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[KEYWORD_IN_SUBSCRIPT] ||
+      valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
     // Do not cross the start of a pending heredoc body during lookahead.
     while (iswspace(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
-    if (lexer->lookahead == '-' || lexer->lookahead == 'a' || lexer->lookahead == 'n' || lexer->lookahead == 'f') {
+    if (valid_symbols[TRAILING_DOT_FLOAT] && is_ascii_digit(lexer->lookahead)) return scan_trailing_dot_float(lexer);
+    if (lexer->lookahead == '-' || lexer->lookahead == '_' ||
+        (lexer->lookahead >= 'a' && lexer->lookahead <= 'z')) {
       return scan_autoquoted_word(scanner, lexer, valid_symbols);
     }
   }
@@ -1128,6 +1189,7 @@ unsigned tree_sitter_perl_external_scanner_serialize(
     void *payload,
     char *buffer) {
   Scanner *scanner = (Scanner *)payload;
+  if (!scanner) return 0;
   return serialize(scanner, buffer);
 }
 
@@ -1136,6 +1198,7 @@ void tree_sitter_perl_external_scanner_deserialize(
     const char *buffer,
     unsigned length) {
   Scanner *scanner = (Scanner *)payload;
+  if (!scanner) return;
   deserialize(scanner, buffer, length);
 }
 
@@ -1144,6 +1207,7 @@ bool tree_sitter_perl_external_scanner_scan(
     TSLexer *lexer,
     const bool *valid_symbols) {
   Scanner *scanner = (Scanner *)payload;
+  if (!scanner) return false;
   return scan(scanner, lexer, valid_symbols);
 }
 

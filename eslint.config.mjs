@@ -16,7 +16,7 @@ export default [
     },
   },
   {
-    files: ["bindings/node/*.js", "test/wasm.mjs", "test/dash-key-scaling.mjs"],
+    files: ["bindings/node/*.js", "test/*.mjs"],
     languageOptions: { globals: globals("Bun console process require URL") },
   },
 ];

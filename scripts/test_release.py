@@ -10,10 +10,17 @@ from zipfile import ZipFile
 
 from inventory import MODULE, check_wheels, digest
 from registry import missing, read
-from validate import NAME, validate
+from validate import NAME, release_notes, validate
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_release_notes_require_one_nonempty_section(self):
+        section = "## [2.0.0]\nChanges\n"
+        self.assertEqual(release_notes(section + "## [1.0.0]\nOld\n", "2.0.0"), "Changes")
+        for text in ("", section * 2, "## [2.0.0]\n\n", "[2.0.0]\nNo heading"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "CHANGELOG.md"):
+                release_notes(text, "2.0.0")
+
     @patch("registry.urlopen")
     def test_registry_token_stays_on_initial_request(self, send):
         read("https://npm.pkg.github.com/example", "test-token")

@@ -598,3 +598,53 @@ $x foreach @xs;
     (for_simple_statement
       (arguments
         (array_variable)))))
+
+============================================================
+quote-like, declarator, and special keywords as hash keys
+============================================================
+
+my %pt = (x => 1, y => 2);
+$pt{y};
+$h{s};
+$h{my};
+$h{__DATA__};
+y=a=b=;
+$h{q{foo}};
+
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (hash_variable))
+    (array
+      (call_expression_with_bareword
+        (identifier))
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (transliteration_tr_or_y
+    (start_delimiter)
+    (separator_delimiter)
+    (end_delimiter))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (string_q_quoted
+      (start_delimiter)
+      (end_delimiter))))

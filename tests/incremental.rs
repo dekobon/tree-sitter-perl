@@ -49,6 +49,21 @@ fn edit_autoquoted_keys() {
     check_replacement("$h{-x $file};", " $file", "");
     check_replacement("(not => 1);", "=>", "");
     check_replacement("(not 1);", " 1", " => 1");
+    check_replacement("my %h = (y => 1);", "=> 1", "/a/b/");
+    check_replacement("my %h = (y/a/b/);", "/a/b/", " => 1");
+    check_replacement("$h{q};", "}", "{foo}}");
+    check_replacement("$h{q{foo}};", "{foo}", "");
+}
+
+#[test]
+fn edit_pod_and_terms() {
+    check_replacement("=pod\n=cutlery\nmy $x = 1;\n", "lery", "");
+    check_replacement("=pod\n=cut\nmy $x = 1;\n", "=cut", "=cutlery");
+    check_replacement("1.;", ".", "..2");
+    check_replacement("1..2;", "..2", ".");
+    check_replacement("<FH>;", "FH", "*.pl");
+    check_replacement("qq{ $h{k} };", "{k}", "[0]");
+    check_replacement(r#""$a [0]";"#, " [", "[");
 }
 
 #[test]

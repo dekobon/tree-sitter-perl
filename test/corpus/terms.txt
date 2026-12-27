@@ -1,0 +1,92 @@
+==================
+Glob versus readline and comparisons
+==================
+my @files = <*.pl>;
+<lib/*.pm>;
+<FH>;
+$a < $b * 2 && $c > 1;
+---
+
+(source_file
+  (binary_expression
+    (variable_declaration
+      (scope)
+      (array_variable))
+    (glob_expression))
+  (glob_expression)
+  (standard_input_to_identifier
+    (identifier))
+  (binary_expression
+    (binary_expression
+      (scalar_variable)
+      (binary_expression
+        (scalar_variable)
+        (integer)))
+    (binary_expression
+      (scalar_variable)
+      (integer))))
+
+==================
+Trailing decimal point versus ranges
+==================
+1.;
+1..2;
+1...2;
+1.25;
+1.e3;
+---
+
+(source_file
+  (floating_point)
+  (binary_expression
+    (integer)
+    (integer))
+  (binary_expression
+    (integer)
+    (integer))
+  (floating_point)
+  (scientific_notation))
+
+==================
+Adjacent interpolated subscripts versus literal text
+==================
+"$arr[0] $h{k} $r->[-1] $r->{key} $x [0] ${name}[0] $a[$i+1]{y}";
+qq{prefix $h{key} $a[$i] suffix};
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        (integer)))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (identifier)))
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        (unary_expression (integer))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (identifier)))
+    (interpolation (scalar_variable))
+    (interpolation (scalar_variable))
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        (binary_expression (scalar_variable) (integer))
+        (keywords_in_hash_key))))
+  (string_qq_quoted
+    (start_delimiter)
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (identifier)))
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        (scalar_variable)))
+    (end_delimiter)))

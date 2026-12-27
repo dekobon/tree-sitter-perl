@@ -1,7 +1,7 @@
 [(comments) (pod_statement)] @comment
 [(integer) (floating_point) (hexadecimal) (octal) (scientific_notation)] @number
 [(string_double_quoted) (string_single_quoted) (string_q_quoted)
- (string_qq_quoted) (word_list_qw) (heredoc_body_statement)] @string
+ (string_qq_quoted) (word_list_qw) (heredoc_body_statement) (glob_expression)] @string
 (escape_sequence) @escape
 [(keywords_in_hash_key) (dash_bareword)] @string
 (regex_pattern_content) @string.regexp

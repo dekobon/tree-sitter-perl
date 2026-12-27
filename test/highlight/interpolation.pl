@@ -11,3 +11,7 @@ print "$var1!";
 #      ^ variable
 print qq{${var1}!};
 #          ^ variable
+print "$arr[0] $h{y}";
+#       ^ variable
+#           ^ number
+#                 ^ string

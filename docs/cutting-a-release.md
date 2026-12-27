@@ -33,7 +33,7 @@ obtain explicit approval for the one-time manual publication. For crates.io
 use a clean checkout of that exact tag and the workflow's Rust version on
 Linux. Run `cargo package --locked` and compare the `.crate` byte for byte with
 the bundle before `cargo publish --locked`. For npm, publish the bundle's
-`.tgz` directly with `npm publish ./dekobon-tree-sitter-perl-X.Y.Z.tgz --access public`.
+`.tgz` directly with `npm publish ./dekobon-tree-sitter-perl-X.Y.Z.tgz --ignore-scripts --access public`.
 Use short-lived credentials locally, revoke them, register the trusted publisher
 and resume the original workflow. Matching files will be skipped.
 
