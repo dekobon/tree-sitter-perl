@@ -153,6 +153,41 @@ fn edit_second_heredoc() {
 }
 
 #[test]
+fn indented_heredoc_end_range() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for newline in ["\n", "\r\n"] {
+        for body in [
+            "lit\n\n",
+            "\n \t\n\n",
+            "\x0cEOT\n",
+            "\x0bEOT\n",
+            "EOT\t\nEOT \n",
+        ] {
+            let prefix = format!("<<~EOT;\n{body}").replace('\n', newline);
+            let source = format!("{prefix}EOT{newline}");
+            let tree = parser.parse(&source, None).unwrap();
+            let root = tree.root_node();
+            assert!(!root.has_error(), "{:?}", source);
+            let end = root.named_child(1).unwrap().named_child(0).unwrap();
+            assert_eq!(end.kind(), "heredoc_end_identifier");
+            let start = prefix.len();
+            assert_eq!(end.byte_range(), start..start + 3, "{source:?}");
+        }
+    }
+}
+
+#[test]
+fn edit_indented_heredoc_terminator() {
+    for prefix in ["\x0c", "\x0b"] {
+        check_replacement("<<~EOT;\n\tEOT\nEOT\n", "\t", prefix);
+        check_replacement(&format!("<<~EOT;\n{prefix}EOT\nEOT\n"), prefix, "\t");
+    }
+}
+
+#[test]
 fn edit_embedded_nul() {
     check_replacement("print <<'EOF\0X';\nbody\nEOF\0X\n", "body", "a\0b");
     check_replacement("print <<'A\0B';\r\nbody\r\nA\0B\r\n", "body", "A\0B more");
