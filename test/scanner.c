@@ -311,12 +311,34 @@ static void test_quote_contexts(void) {
   assert(serialize(&inner, state) == 0);
 }
 
+static void test_indented_heredoc_whitespace(void) {
+  Scanner scanner = {0}, restored = {0};
+  char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE], after[sizeof(state)];
+  assert(token(&scanner, HEREDOC_START_IDENTIFIER, "~A") == HEREDOC_START_IDENTIFIER);
+  assert(token(&scanner, HEREDOC_START_IDENTIFIER, "B") == HEREDOC_START_IDENTIFIER);
+  assert(token(&scanner, IMAGINARY_HEREDOC_START, "\n") == IMAGINARY_HEREDOC_START);
+  unsigned length = serialize(&scanner, state);
+
+  // False terminators must leave both pending labels and their flags intact.
+  assert(token(&scanner, HEREDOC_CONTENT, "\n \fA") == HEREDOC_CONTENT);
+  assert(token(&scanner, HEREDOC_CONTENT, "\n\t\vA") == HEREDOC_CONTENT);
+  assert(serialize(&scanner, after) == length && memcmp(after, state, length) == 0);
+  deserialize(&restored, after, length);
+  assert(token(&scanner, HEREDOC_CONTENT, "\n \tA\r\n") == HEREDOC_END_IDENTIFIER);
+  assert(token(&restored, HEREDOC_CONTENT, "\n\t A") == HEREDOC_END_IDENTIFIER);
+  assert(token(&restored, IMAGINARY_HEREDOC_START, "\n") == IMAGINARY_HEREDOC_START);
+  assert(token(&restored, HEREDOC_CONTENT, "\n B") == HEREDOC_CONTENT);
+  assert(token(&restored, HEREDOC_CONTENT, "\nB") == HEREDOC_END_IDENTIFIER);
+  assert(serialize(&restored, after) == 0);
+}
+
 int main(void) {
   Scanner scanner = {0}, restored = {0};
   test_braced_elements(&scanner);
   test_scalar_digits(&scanner);
   test_qq_nesting();
   test_quote_contexts();
+  test_indented_heredoc_whitespace();
   test_embedded_nul_and_eof();
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);

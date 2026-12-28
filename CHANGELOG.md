@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Only spaces and tabs may indent a `<<~` heredoc terminator. Form feeds
+  and vertical tabs stay in the body, and the terminator's range excludes
+  preceding blank lines ([#28](https://github.com/dekobon/tree-sitter-perl/issues/28)).
+
 ## [2.0.1]
 
 - Parse wildcard globs, trailing-dot floats, `x=`, file-level `return`,

@@ -1063,7 +1063,9 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     if (lexer->lookahead == '\n') {
       skip(lexer);
       lexer->mark_end(lexer);
-      if (flags & INDENT) run_with_spaces(lexer);
+      if (flags & INDENT) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
+      }
       return exit_if_heredoc_end_delimiter(scanner, lexer);
     }
     lexer->result_symbol = HEREDOC_CONTENT;
