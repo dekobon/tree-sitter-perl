@@ -127,6 +127,8 @@ export default grammar({
     $._trailing_dot_float,
     $._interpolated_index,
     $._interpolated_key,
+    // `method` or `func` that starts a named declaration: method foo { ... }
+    $._declarator_keyword,
   ],
   
   extras: $ => [
@@ -1200,8 +1202,20 @@ export default grammar({
       )),
     )),
 
+    // The scanner claims `method` and `func` only when a named declaration
+    // follows, so the tree does not depend on the next statement and
+    // `method(1)` stays an ordinary call.
+    //
+    // Always aliased to call_expression_with_bareword. The rule is visible
+    // because call_expression_with_sub would inherit the field of a hidden
+    // rule, and only on this path.
+    declarator: $ => field('function_name', alias($._declarator_keyword, $.identifier)),
+
     call_expression_with_sub: $ => prec.left(PRECEDENCE.LOWEST, seq(
-      $.call_expression_with_bareword,
+      choice(
+        alias($.declarator, $.call_expression_with_bareword),
+        $.call_expression_with_bareword,
+      ),
       field('args', $.function_definition_without_sub),
     )),
 

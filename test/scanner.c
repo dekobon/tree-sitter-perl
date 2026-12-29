@@ -7,6 +7,7 @@ typedef struct {
   const unsigned char *current;
   const unsigned char *next;
   const unsigned char *end;
+  const unsigned char *marked;
   bool lookahead_is_eof;
 } Input;
 
@@ -50,7 +51,10 @@ static void next_char(TSLexer *lexer, bool skip) {
   }
 }
 
-static void mark(TSLexer *lexer) { (void)lexer; }
+static void mark(TSLexer *lexer) {
+  Input *input = (Input *)lexer;
+  input->marked = input->current;
+}
 
 static bool eof(const TSLexer *lexer) {
   const Input *input = (const Input *)lexer;
@@ -107,6 +111,120 @@ static const char *scan_text(Scanner *scanner, enum TokenType expected, const ch
   Input lexer_input = input(text, strlen(text));
   *symbol = scan(scanner, &lexer_input.lexer, valid) ? (int)lexer_input.lexer.result_symbol : -1;
   return (const char *)lexer_input.current;
+}
+
+// `method` and `func` name a declaration only before `name {`, with an
+// optional `(...)` and `:attr` in between.
+static void test_declarator_keyword(Scanner *scanner) {
+  const int decl = DECLARATOR_KEYWORD;
+  assert(token(scanner, decl, "method foo { 1 }") == decl);
+  assert(token(scanner, decl, "  func foo($x) {") == decl);
+  assert(token(scanner, decl, "method m {") == decl);
+  assert(token(scanner, decl, "method foo :lvalue {") == decl);
+  assert(token(scanner, decl, "method foo ($x, $y = f(1)) :lvalue {") == decl);
+  assert(token(scanner, decl, "method # c\n foo # c\n () # c\n {") == decl);
+  assert(token(scanner, decl, "method foo($x = \")\") {") == decl);
+  assert(token(scanner, decl, "method foo($x = '\\')', $y) {") == decl);
+  assert(token(scanner, decl, "method foo($x, # c)\n $y) {") == decl);
+  assert(token(scanner, decl, "method foo($#x) {") == decl);
+  assert(token(scanner, decl, "method sort {") == decl);
+  assert(token(scanner, decl, "method q {") == decl);
+  assert(token(scanner, decl, "method subs {") == decl);
+  // A comment may touch the `(` that opens the signature or a `,`, and any `#`
+  // outside parentheses starts one. `$'` and `$"` are variables.
+  assert(token(scanner, decl, "method foo(# it's (\n $x) {") == decl);
+  assert(token(scanner, decl, "method foo($x,# a )\n $y) {") == decl);
+  assert(token(scanner, decl, "method foo($x = $', $y = $\") {") == decl);
+  assert(token(scanner, decl, "method foo($x = $#{$y}) {") == decl);
+  assert(token(scanner, decl, "method foo(#) {\n1);") == -1);
+  assert(token(scanner, decl, "method foo($x = q(#)) {") == decl);
+  assert(token(scanner, decl, "method foo($x = qq{a{)}b}) {") == decl);
+  assert(token(scanner, decl, "method foo($x = q {)}) {") == decl);
+  assert(token(scanner, decl, "method foo($x = $h{ q }) {") == decl);
+  assert(token(scanner, decl, "method foo($x = 1# )\n) {") == decl);
+  assert(token(scanner, decl, "method foo(m!\\) {!);") == -1);
+  assert(token(scanner, decl, "method foo(q!) {!);") == -1);
+  assert(token(scanner, decl, "method foo :lvalue# {\n;") == -1);
+  // Attributes must lead to a block, or the grammar cannot finish the rule.
+  assert(token(scanner, decl, "method foo :lvalue ($x) {") == decl);
+  assert(token(scanner, decl, "method foo : lvalue : method\n{") == decl);
+  assert(token(scanner, decl, "method foo :Path('/a;b') Args(0) {") == decl);
+  assert(token(scanner, decl, "method foo :lvalue;\nsub bar { 1 }") == -1);
+  assert(token(scanner, decl, "method foo :lvalue") == -1);
+  assert(token(scanner, decl, "method foo: bar();\nif ($x) {") == -1);
+  // Blanks are the grammar's extras and names are ASCII in every locale.
+  assert(token(scanner, decl, "\xC2\xA0method\xC2\xA0" "foo\xE2\x80\x8B{") == decl);
+  assert(token(scanner, decl, "method m\xC2\xA0{") == decl);
+  assert(token(scanner, decl, "method caf\xC3\xA9 {") == -1);
+  assert(token(scanner, decl, "method foo\xE3\x80\x80{") == -1);
+  assert(token(scanner, decl, "\xE3\x80\x80method foo {") == -1);
+  assert(token(scanner, KEYWORD_BEFORE_COMMA, "\xC2\xA0" "and => 1") == KEYWORD_BEFORE_COMMA);
+  // An unbalanced parenthesis in a string must not pair with a later one.
+  assert(token(scanner, decl, "method warn(\"(\");\nif ($x =~ /\\)/) {") == -1);
+  assert(token(scanner, decl, "func sub { 1 }") == -1);
+  assert(token(scanner, decl, "func do { 1 }") == -1);
+  assert(token(scanner, decl, "method if { 1 }") == -1);
+  assert(token(scanner, decl, "func foreach($x) { 1 }") == -1);
+  assert(token(scanner, decl, "func q{abc}") == -1);
+  assert(token(scanner, decl, "func qw(a b) {") == -1);
+  assert(token(scanner, decl, "method(1)") == -1);
+  assert(token(scanner, decl, "method") == -1);
+  assert(token(scanner, decl, "method foo") == -1);
+  assert(token(scanner, decl, "method foo;") == -1);
+  assert(token(scanner, decl, "method foo, { 1 }") == -1);
+  assert(token(scanner, decl, "method foo($x);") == -1);
+  assert(token(scanner, decl, "method foo($x") == -1);
+  assert(token(scanner, decl, "method Foo::bar {") == -1);
+  assert(token(scanner, decl, "method::foo {") == -1);
+  assert(token(scanner, decl, "method => 1") == -1);
+  assert(token(scanner, decl, "method $x {") == -1);
+  assert(token(scanner, decl, "method 1 {") == -1);
+  assert(token(scanner, decl, "methods foo {") == -1);
+  assert(token(scanner, decl, "fun foo {") == -1);
+  assert(token(scanner, decl, "sub foo {") == -1);
+  // An embedded NUL is not the end of input and not part of a name.
+  assert(token_bytes(scanner, decl, "method foo\0{", 12) == -1);
+  assert(token_bytes(scanner, decl, "method foo(\0) {", 15) == decl);
+
+  // The lookahead is bounded: the block must start within SIGNATURE_LOOKAHEAD
+  // characters of the keyword, not counting the name.
+  static char text[SIGNATURE_LOOKAHEAD + 32] = "func foo(";
+  memset(text + 9, ' ', SIGNATURE_LOOKAHEAD);
+  memcpy(text + 9 + SIGNATURE_LOOKAHEAD - 3, ") {", 4);
+  assert(token(scanner, decl, text) == -1);
+  memcpy(text + 9, "'\\n'", 4);
+  assert(token(scanner, decl, text) == -1);
+  memcpy(text + 9 + SIGNATURE_LOOKAHEAD - 4, ") {", 4);
+  assert(token(scanner, decl, text) == decl);
+  memset(text + 8, ' ', SIGNATURE_LOOKAHEAD);
+  memcpy(text + 8 + SIGNATURE_LOOKAHEAD - 2, ":x{", 4);
+  assert(token(scanner, decl, text) == -1);
+  memcpy(text + 8 + SIGNATURE_LOOKAHEAD - 3, ":x{", 4);
+  assert(token(scanner, decl, text) == decl);
+  // Comments count too, in a signature and around it. To the parser the `#`
+  // of `/\) #/` or `q #a#` is no comment, so a line can hold many candidates.
+  static char comment[2 * SIGNATURE_LOOKAHEAD];
+  const char *const starts[] = {"func foo(# ", "func a(/\\) #", "func q #", "func # ", NULL};
+  for (unsigned i = 0; starts[i]; i++) {
+    const size_t start = strlen(starts[i]);
+    memset(comment, 'c', sizeof(comment) - 1);
+    memcpy(comment, starts[i], start);
+    int symbol = 0;
+    const char *rest = scan_text(scanner, decl, comment, &symbol);
+    assert(symbol == -1 && (size_t)(rest - comment) <= strlen("func foo") + SIGNATURE_LOOKAHEAD);
+  }
+  memcpy(comment, starts[0], strlen(starts[0]));
+  memcpy(comment + SIGNATURE_LOOKAHEAD / 2, "\n) {", 5);
+  assert(token(scanner, decl, comment) == decl);
+
+  // The token does not displace an autoquoted keyword.
+  const bool both[EXTERNAL_TOKEN_COUNT] = {[DECLARATOR_KEYWORD] = true, [KEYWORD_BEFORE_COMMA] = true};
+  Input key = input("for => 1", 8);
+  assert(scan(scanner, &key.lexer, both) && key.lexer.result_symbol == KEYWORD_BEFORE_COMMA);
+  Input word = input("method foo {", 12);
+  assert(scan(scanner, &word.lexer, both) && word.lexer.result_symbol == DECLARATOR_KEYWORD);
+  // The token is the keyword alone, however far the lookahead read.
+  assert(word.marked == word.end - strlen(" foo {") && word.current == word.end - 1);
 }
 
 static void test_embedded_nul_and_eof(void) {
@@ -340,6 +458,7 @@ int main(void) {
   test_quote_contexts();
   test_indented_heredoc_whitespace();
   test_embedded_nul_and_eof();
+  test_declarator_keyword(&scanner);
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);
   unsigned length = serialize(&scanner, state);
@@ -440,6 +559,14 @@ int main(void) {
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and::x =>") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "-and =>") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and }") == -1);
+  // The search for the ending is bounded: `y #a#b#` is a transliteration.
+  static char gap[2 * SIGNATURE_LOOKAHEAD] = "y #";
+  memset(gap + 3, 'c', sizeof(gap) - 4);
+  int bounded = 0;
+  const char *rest_gap = scan_text(&scanner, KEYWORD_BEFORE_COMMA, gap, &bounded);
+  assert(bounded == -1 && (size_t)(rest_gap - gap) <= strlen("y") + SIGNATURE_LOOKAHEAD);
+  memcpy(gap + SIGNATURE_LOOKAHEAD / 2, "\n=> 1", 6);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, gap) == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "") == -1);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo") == -1);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo =") == -1);
@@ -455,6 +582,21 @@ int main(void) {
   assert(token(&restored, DASH_BAREWORD_BEFORE_COMMA, "-foo\n=> 1") == -1);
   assert(token(&restored, KEYWORD_BEFORE_COMMA, "and\n=> 1") == -1);
   assert(token(&restored, DASH_BAREWORD_IN_SUBSCRIPT, "-foo\n}") == -1);
+  assert(token(&restored, DECLARATOR_KEYWORD, "method foo {") == DECLARATOR_KEYWORD);
+  assert(token(&restored, DECLARATOR_KEYWORD, "method foo\n{") == -1);
+  assert(token(&restored, DECLARATOR_KEYWORD, "method foo('\\\n') {") == -1);
+  // The parser never asks for the declarator alone: at the start of a
+  // statement the heredoc body is valid too. It starts at the newline, after
+  // any blanks, and code before it on the same line is scanned as usual.
+  const bool statement[EXTERNAL_TOKEN_COUNT] = {[DECLARATOR_KEYWORD] = true, [IMAGINARY_HEREDOC_START] = true};
+  Input same_line = input(" method foo {", 13);
+  assert(scan(&restored, &same_line.lexer, statement) && same_line.lexer.result_symbol == DECLARATOR_KEYWORD);
+  Input next_line = input(" method foo\n{", 13);
+  assert(!scan(&restored, &next_line.lexer, statement));
+  Input split = input(" method foo(\n$x) {", 18);
+  assert(!scan(&restored, &split.lexer, statement));
+  assert(token(&restored, IMAGINARY_HEREDOC_START, " \tx\n") == -1);
+  assert(token(&restored, IMAGINARY_HEREDOC_START, " \t\r\n") == IMAGINARY_HEREDOC_START);
 
   // Check the multi-byte path independently of the locale's iswalnum rules.
   const char snapshot[] = {0, 0, 0, 0, 2, 5, 0, 0, '\xC4', 1};

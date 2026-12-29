@@ -117,3 +117,379 @@ method foo($x) {}
       (function_signature
         (scalar_variable))
       (block))))
+
+==================================================
+method declaration at end of input
+==================================================
+
+method foo { 1 }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      body: (block
+        (integer)))))
+
+==================================================
+method declaration named like a quote operator
+==================================================
+
+method m { 1 }
+sub g;
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      body: (block
+        (integer))))
+  (function_definition
+    name: (identifier)))
+
+==================================================
+func declaration with a signature at end of input
+==================================================
+
+func foo($x) { 1 }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable))
+      body: (block
+        (integer)))))
+
+==================================================
+method declaration after a class statement
+==================================================
+
+use feature 'class';
+class C;
+method foo { 1 }
+
+---
+
+(source_file
+  (use_no_feature_statement
+    (string_single_quoted))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_bareword
+        function_name: (identifier))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      body: (block
+        (integer)))))
+
+==================================================
+method declaration with an attribute and a nested sub
+==================================================
+
+method outer :lvalue { sub inner { if (1) {} } }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_attribute
+        (identifier))
+      body: (block
+        (function_definition
+          name: (identifier)
+          body: (block
+            (if_statement
+              condition: (array
+                (integer))
+              consequence: (block))))))))
+
+==================================================
+method declaration split by comments
+==================================================
+
+method # keyword
+  foo # name
+  ($x) # signature
+{ }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    (comments)
+    args: (function_definition_without_sub
+      name: (identifier)
+      (comments)
+      (function_signature
+        (scalar_variable))
+      (comments)
+      body: (block))))
+
+==================================================
+method and func as ordinary words
+==================================================
+
+method(1); func(2);
+my %h = (method => 1, func => 2);
+$h{method};
+$o->method;
+method $x;
+method foo, 1;
+method foo;
+func Foo::bar { 1 };
+methods foo { 1 };
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (integer)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (integer)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (hash_variable))
+    variable: (array
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)))
+  (hash_access_variable_simple
+    hash_variable: (scalar_variable)
+    key: (identifier))
+  (method_invocation
+    object_return_value: (scalar_variable)
+    (arrow_operator)
+    function_name: (identifier))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (scalar_variable)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (normal_comma)
+      (integer)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_bareword
+        function_name: (identifier))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          package_name: (package_name
+            (identifier))
+          function_name: (identifier))
+        args: (block
+          (integer)))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (block
+          (integer))))))
+
+==================================================
+method declaration with a parenthesis in a quoted default
+==================================================
+
+method foo($x = ")") { 1 }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (binary_expression
+          variable: (scalar_variable)
+          variable: (string_double_quoted)))
+      body: (block
+        (integer)))))
+
+==================================================
+block keywords and quote operators after method or func are arguments
+==================================================
+
+func sub { 1 };
+func q{abc};
+method warn_paren("(");
+if ($x) { 1 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (anonymous_function
+        body: (block
+          (integer)))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_q_quoted
+        (start_delimiter)
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (array
+          (string_double_quoted)))))
+  (if_statement
+    condition: (array
+      (scalar_variable))
+    consequence: (block
+      (integer))))
+
+==================================================
+method declaration with comments and quote variables in the signature
+==================================================
+
+method foo(# first
+  $x,# second
+  $y = $') { 1 }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (comments)
+        (scalar_variable)
+        (normal_comma)
+        (comments)
+        (binary_expression
+          variable: (scalar_variable)
+          variable: (special_scalar_variable)))
+      body: (block
+        (integer)))))
+
+==================================================
+method call with a comment after the opening parenthesis
+==================================================
+
+method foo(#) {
+1);
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (array
+          (comments)
+          (integer))))))
+
+==================================================
+method or func before a name and a block always declares
+==================================================
+
+func map { $_ * 2 } @list;
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      body: (block
+        (binary_expression
+          variable: (special_scalar_variable)
+          variable: (integer)))))
+  (array_variable))
+
+==================================================
+Quote-like strings in a method call and a signature
+==================================================
+
+method foo(q!) {!);
+method foo($x = q{)}) { 1 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword (identifier))
+    (arguments
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword (identifier))
+        (array (string_q_quoted (start_delimiter) (end_delimiter))))))
+  (call_expression_with_sub
+    (call_expression_with_bareword (identifier))
+    (function_definition_without_sub
+      (identifier)
+      (function_signature
+        (binary_expression
+          (scalar_variable)
+          (string_q_quoted (start_delimiter) (end_delimiter))))
+      (block (integer)))))

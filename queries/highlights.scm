@@ -7,6 +7,7 @@
 (regex_pattern_content) @string.regexp
 [(scalar_variable) (array_variable) (hash_variable) (special_scalar_variable)] @variable
 (function_definition name: (identifier) @function)
+(function_definition_without_sub name: (identifier) @function)
 (call_expression_with_bareword function_name: (identifier) @function.call)
 (package_name) @module
 [(scope) "package" "use" "no" "return" "if" "elsif"

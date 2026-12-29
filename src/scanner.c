@@ -44,6 +44,7 @@ enum TokenType {
   TRAILING_DOT_FLOAT,
   INTERPOLATED_INDEX,
   INTERPOLATED_KEY,
+  DECLARATOR_KEYWORD,
   EXTERNAL_TOKEN_COUNT,
 };
 
@@ -298,21 +299,19 @@ static bool scan_qq_content(Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
-static void set_end_delimiter(Scanner *scanner, int32_t start_delimiter) {
-  // round, angle, square, curly
-  scanner->is_delimiter_enclosing = true;
-  if (start_delimiter == '(') {
-    scanner->end_delimiter_char = ')';
-  } else if (start_delimiter == '<') {
-    scanner->end_delimiter_char = '>';
-  } else if (start_delimiter == '[') {
-    scanner->end_delimiter_char = ']';
-  } else if (start_delimiter == '{') {
-    scanner->end_delimiter_char = '}';
-  } else {
-    scanner->is_delimiter_enclosing = false;
-    scanner->end_delimiter_char = start_delimiter;
+static int32_t closing_delimiter(int32_t opener) {
+  switch (opener) {
+    case '(': return ')';
+    case '<': return '>';
+    case '[': return ']';
+    case '{': return '}';
+    default: return opener;
   }
+}
+
+static void set_end_delimiter(Scanner *scanner, int32_t start_delimiter) {
+  scanner->end_delimiter_char = closing_delimiter(start_delimiter);
+  scanner->is_delimiter_enclosing = scanner->end_delimiter_char != start_delimiter;
 }
 
 static bool process_separator_delimiter(Scanner *scanner, TSLexer *lexer, enum TokenType separator_token, enum TokenType end_token) {
@@ -545,14 +544,18 @@ static bool is_file_test_letter(int32_t c) {
   return c > 0 && c < 128 && strchr("rwxoRWXOezsfdlpSbctugkTBMAC", c);
 }
 
+static bool is_quote_operator(const char *word, size_t len) {
+  if (len == 1) return word[0] == 'm' || word[0] == 'q' || word[0] == 's' || word[0] == 'y';
+  if (len != 2) return false;
+  return memcmp(word, "tr", 2) == 0 ||
+         (word[0] == 'q' && (word[1] == 'q' || word[1] == 'r' || word[1] == 'w' || word[1] == 'x'));
+}
+
 static bool is_autoquoted_keyword(const char *word, size_t len) {
   switch (len) {
     case 1:
-      return word[0] == 'm' || word[0] == 'q' || word[0] == 's' || word[0] == 'y';
     case 2:
-      return memcmp(word, "my", 2) == 0 || memcmp(word, "qq", 2) == 0 ||
-             memcmp(word, "qr", 2) == 0 || memcmp(word, "qw", 2) == 0 ||
-             memcmp(word, "qx", 2) == 0 || memcmp(word, "tr", 2) == 0;
+      return is_quote_operator(word, len) || (len == 2 && memcmp(word, "my", 2) == 0);
     case 3:
       return memcmp(word, "and", 3) == 0 || memcmp(word, "for", 3) == 0 ||
              memcmp(word, "not", 3) == 0 || memcmp(word, "our", 3) == 0;
@@ -569,6 +572,167 @@ static bool is_autoquoted_keyword(const char *word, size_t len) {
   }
 }
 
+// Lookahead that predicts what the grammar accepts uses the grammar's
+// character sets rather than the C library's locale: `identifier` is ASCII,
+// and the extras are the ASCII blanks and four invisible code points.
+static bool is_ascii_word(int32_t c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || is_ascii_digit(c) || c == '_';
+}
+
+static bool is_extra_space(int32_t c) {
+  return c == ' ' || (c >= '\t' && c <= '\r') || c == 0xA0 || c == 0x200B || c == 0x2060 || c == 0xFEFF;
+}
+
+// The most characters one lookahead may read past its word, a declared name
+// aside. What looks like a comment or a signature here can be `q #...#` or
+// the text of a string to the parser, with more candidates in it. Without a
+// bound each of them would reread the rest of the line or of the file.
+enum { SIGNATURE_LOOKAHEAD = 4096 };
+
+// Skip blanks and comments while looking ahead, without crossing into a
+// pending heredoc body. False when the budget runs out first.
+static bool look_past_gap(const Scanner *scanner, TSLexer *lexer, unsigned *budget) {
+  for (bool comment = false;; advance(lexer)) {
+    const int32_t c = lexer->lookahead;
+    if (comment && (c == '\n' || lexer->eof(lexer))) comment = false;
+    if (!comment) {
+      if (c == '#') comment = true;
+      else if (!is_extra_space(c) || (scanner->pending_size && c == '\n')) return true;
+    }
+    if (*budget == 0) return false;
+    (*budget)--;
+  }
+}
+
+// `method` and `func` are ordinary sub names unless a named declaration
+// follows: `method foo {`, `func foo($x) {` or `method foo :lvalue {`. The
+// word has been read; claim it only when the name is followed by a block,
+// optionally after a parenthesised signature and attributes. `method(1)`,
+// `method foo;`, `method foo :lvalue;` and `method foo, 1` stay calls.
+//
+// A word that takes a block itself is an argument rather than a name, as in
+// `func sub { 1 }`, and so is a quote operator touching its delimiter, as in
+// `func q{abc}`. `method m { 1 }` still declares `m`.
+static bool is_block_keyword(const char *word, size_t len) {
+  static const char *const WORDS[] = {"sub", "do", "eval", "if", "unless", "while", "until", "for", "foreach"};
+  for (size_t i = 0; i < sizeof(WORDS) / sizeof(WORDS[0]); i++) {
+    if (strlen(WORDS[i]) == len && memcmp(word, WORDS[i], len) == 0) return true;
+  }
+  return false;
+}
+
+// What has been read of a signature or an attribute list.
+typedef struct {
+  unsigned budget;  // characters that may still be read
+  unsigned depth;   // parentheses still open
+  int32_t previous; // the character before the lookahead
+} Lookahead;
+
+static bool take_character(const Scanner *scanner, TSLexer *lexer, Lookahead *state) {
+  if (!state->budget || lexer->eof(lexer)) return false;
+  if (scanner->pending_size && lexer->lookahead == '\n') return false;
+  state->budget--;
+  state->previous = lexer->lookahead;
+  advance(lexer);
+  return true;
+}
+
+// The opening delimiter has been consumed. Keep nesting local to the
+// lookahead so a failed prediction cannot change the scanner's quote state.
+static bool look_past_string(const Scanner *scanner, TSLexer *lexer, Lookahead *state) {
+  const int32_t opener = state->previous;
+  const int32_t closer = closing_delimiter(opener);
+  unsigned depth = 1;
+  while (depth) {
+    if (!take_character(scanner, lexer, state)) return false;
+    if (state->previous == closer) depth--;
+    else if (state->previous == opener) depth++;
+    else if (state->previous == '\\' && !take_character(scanner, lexer, state)) return false;
+  }
+  return true;
+}
+
+// Read one character, string or comment in a signature or attribute list.
+// Parentheses inside a quoted default or a comment do not count.
+// `$'` and `$"` are variables. `#` starts a comment outside parentheses, after
+// a digit, blank or `,` and after the parenthesis that opens the list; elsewhere it
+// may belong to `$#x`, `m#...#`, `q(#)` or a pattern. False at the end of
+// input, at the end of the budget, which a comment spends too, and at the
+// newline where a pending heredoc body starts.
+static bool look_ahead(const Scanner *scanner, TSLexer *lexer, Lookahead *state) {
+  const int32_t previous = state->previous;
+  if (!take_character(scanner, lexer, state)) return false;
+  const int32_t c = state->previous;
+  if ((c == '"' || c == '\'') && previous != '$') {
+    return look_past_string(scanner, lexer, state);
+  } else if ((c == 'q' || c == 'm') && state->depth &&
+             (previous == '(' || previous == ',' || previous == '=' || is_extra_space(previous))) {
+    // A q-like string can contain a literal `) {` even in an ordinary call.
+    const int32_t next = lexer->lookahead;
+    if (c == 'q' && (next == 'q' || next == 'w' || next == 'x' || next == 'r')) {
+      if (!take_character(scanner, lexer, state)) return false;
+    }
+    while (is_extra_space(lexer->lookahead)) {
+      if (!take_character(scanner, lexer, state)) return false;
+    }
+    // A hash key in `$h{ q }` or `q => 1` has no string delimiter.
+    if (!is_ascii_word(lexer->lookahead) && lexer->lookahead != '=' && lexer->lookahead != '}') {
+      return take_character(scanner, lexer, state) && look_past_string(scanner, lexer, state);
+    }
+  } else if (c == '#' && (state->depth == 0 || previous == ',' || is_extra_space(previous) ||
+                          is_ascii_digit(previous) ||
+                          (state->depth == 1 && previous == '('))) {
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+      if (!take_character(scanner, lexer, state)) return false;
+    }
+  } else if (c == '(') {
+    state->depth++;
+  } else if (c == ')' && state->depth) {
+    state->depth--;
+  }
+  return true;
+}
+
+static bool scan_declarator_keyword(const Scanner *scanner, TSLexer *lexer) {
+  lexer->mark_end(lexer);
+  Lookahead state = {.budget = SIGNATURE_LOOKAHEAD};
+  if (!look_past_gap(scanner, lexer, &state.budget)) return false;
+  if (!is_ascii_word(lexer->lookahead) || is_ascii_digit(lexer->lookahead)) return false;
+  char name[8];
+  size_t len = 0;
+  while (is_ascii_word(lexer->lookahead)) {
+    if (len < sizeof(name)) name[len] = (char)lexer->lookahead;
+    len++;
+    advance(lexer);
+  }
+  if (len <= sizeof(name)) {
+    if (is_block_keyword(name, len)) return false;
+    if (is_quote_operator(name, len) && !is_extra_space(lexer->lookahead)) return false;
+  }
+  if (!look_past_gap(scanner, lexer, &state.budget)) return false;
+  if (lexer->lookahead == '(') {
+    do {
+      if (!look_ahead(scanner, lexer, &state)) return false;
+    } while (state.depth);
+    if (!look_past_gap(scanner, lexer, &state.budget)) return false;
+  }
+  if (lexer->lookahead == ':') {
+    if (!take_character(scanner, lexer, &state)) return false;
+    if (lexer->lookahead == ':') return false;
+    // Attributes, and a signature after them, must lead to the block:
+    // `method foo :lvalue;` declares nothing the grammar can hold.
+    while (state.depth || lexer->lookahead != '{') {
+      const int32_t c = lexer->lookahead;
+      if (!state.depth && (c == ';' || c == '}' || c == ')')) return false;
+      if (!look_ahead(scanner, lexer, &state)) return false;
+    }
+  } else if (lexer->lookahead != '{') {
+    return false;
+  }
+  lexer->result_symbol = DECLARATOR_KEYWORD;
+  return true;
+}
+
 // Perl quotes a word before `=>` and a word alone in a hash subscript, and
 // keeps a leading dash: `and => 1`, `-foo => 1`, `$h{-foo}`. The grammar
 // cannot tell these from the operators `and`, `not` and `-X`, so look ahead
@@ -580,7 +744,6 @@ static bool is_autoquoted_keyword(const char *word, size_t len) {
 static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   const bool before_comma = valid_symbols[DASH_BAREWORD_BEFORE_COMMA];
   const bool in_subscript = valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT];
-  const bool pending = scanner->pending_size != 0;
   const bool dash = lexer->lookahead == '-';
   if (dash) {
     if (!before_comma && !in_subscript) return false;
@@ -601,7 +764,8 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
       if (!is_identifier(lexer)) return false;
     }
   } else {
-    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT]) return false;
+    const bool declarator = valid_symbols[DECLARATOR_KEYWORD];
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator) return false;
     char word[16];
     size_t len = 0;
     while (is_identifier(lexer)) {
@@ -609,23 +773,18 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
       word[len++] = (char)lexer->lookahead;
       advance(lexer);
     }
+    if (declarator && ((len == 6 && memcmp(word, "method", 6) == 0) || (len == 4 && memcmp(word, "func", 4) == 0))) {
+      return scan_declarator_keyword(scanner, lexer);
+    }
     if (!is_autoquoted_keyword(word, len)) return false;
   }
   lexer->mark_end(lexer);
 
-  for (;;) {
-    const int32_t c = lexer->lookahead;
-    if (c == ' ' || c == '\t') {
-      advance(lexer);
-    } else if (file_test || lexer->eof(lexer)) {
-      break;
-    } else if (c == '#') {
-      while (!lexer->eof(lexer) && lexer->lookahead != '\n') advance(lexer);
-    } else if (iswspace(c) && !(pending && c == '\n')) {
-      advance(lexer);
-    } else {
-      break;
-    }
+  unsigned budget = SIGNATURE_LOOKAHEAD;
+  if (file_test) {
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
+  } else if (!look_past_gap(scanner, lexer, &budget)) {
+    return false;
   }
 
   if (lexer->lookahead == '}') {
@@ -1040,19 +1199,19 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     return advance_word(scanner, lexer);
   }
 
-  if (
-      (valid_symbols[HEREDOC_CONTENT] || valid_symbols[IMAGINARY_HEREDOC_START])
-      && scanner->pending_size != 0
-  ) {
-    if (!scanner->in_heredoc_body) {
-      if (lexer->lookahead == '\r') skip(lexer);
-      if (lexer->lookahead != '\n') return false;
+  const bool heredoc = (valid_symbols[HEREDOC_CONTENT] || valid_symbols[IMAGINARY_HEREDOC_START]) &&
+                       scanner->pending_size != 0;
+  if (heredoc && !scanner->in_heredoc_body) {
+    // The body starts at the next newline. Blanks may come before it, and so
+    // may more code, which is scanned below like the code on any other line.
+    while (lexer->lookahead != '\n' && is_extra_space(lexer->lookahead)) skip(lexer);
+    if (lexer->lookahead == '\n') {
       scanner->in_heredoc_body = true;
-
       lexer->result_symbol = IMAGINARY_HEREDOC_START;
       lexer->mark_end(lexer);
       return true;
     }
+  } else if (heredoc) {
     if (lexer->eof(lexer)) return false;
 
     uint8_t flags = scanner->pending[2];
@@ -1109,9 +1268,11 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     return true;
   }
   if (valid_symbols[TRAILING_DOT_FLOAT] || valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[KEYWORD_IN_SUBSCRIPT] ||
-      valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT]) {
-    // Do not cross the start of a pending heredoc body during lookahead.
-    while (iswspace(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
+      valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT] ||
+      valid_symbols[DECLARATOR_KEYWORD]) {
+    // Skip what the grammar skips, whatever the locale calls a space. Do not
+    // cross the start of a pending heredoc body during lookahead.
+    while (is_extra_space(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
     if (valid_symbols[TRAILING_DOT_FLOAT] && is_ascii_digit(lexer->lookahead)) return scan_trailing_dot_float(lexer);
     if (lexer->lookahead == '-' || lexer->lookahead == '_' ||
         (lexer->lookahead >= 'a' && lexer->lookahead <= 'z')) {

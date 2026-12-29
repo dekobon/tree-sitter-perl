@@ -41,3 +41,7 @@ $x for @xs;
 #  ^ keyword
 $x foreach @xs;
 #  ^ keyword
+
+method greet($name) { return $name; }
+#      ^ function
+#             ^ variable
