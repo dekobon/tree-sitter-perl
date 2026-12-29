@@ -1,7 +1,7 @@
 LANGUAGE_NAME := dekobon-tree-sitter-perl
 DESCRIPTION := Perl grammar for Tree-sitter
 HOMEPAGE_URL := https://github.com/dekobon/tree-sitter-perl
-VERSION := 2.0.1
+VERSION := 2.0.2
 
 # repository
 SRC_DIR := src

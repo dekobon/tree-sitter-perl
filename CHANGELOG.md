@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.2]
 
 - Only spaces and tabs may indent a `<<~` heredoc terminator. Form feeds
   and vertical tabs stay in the body, and the terminator's range excludes
