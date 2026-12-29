@@ -281,6 +281,47 @@ static void round_trip(const Scanner *scanner, Scanner *restored) {
   assert(memcmp(restored->pending, scanner->pending, scanner->pending_size) == 0);
 }
 
+// The opener of an adjacent subscript says whether " delimits its string,
+// the only place where \" in the subscript is a quote.
+static void test_interpolated_subscripts(void) {
+  const struct {
+    enum TokenType content;
+    const char *delimiter, *text;
+    enum TokenType opener;
+  } cases[] = {
+    {STRING_DOUBLE_QUOTED_CONTENT, NULL, "{k}", INTERPOLATED_KEY_IN_QUOTES},
+    {STRING_DOUBLE_QUOTED_CONTENT, NULL, "->[0]", INTERPOLATED_INDEX_IN_QUOTES},
+    {HEREDOC_CONTENT, NULL, "{k}", INTERPOLATED_KEY},
+    {HEREDOC_CONTENT, NULL, "->[0]", INTERPOLATED_INDEX},
+    {STRING_QQ_QUOTED_CONTENT, "\"", "[0]", INTERPOLATED_INDEX_IN_QUOTES},
+    {STRING_QQ_QUOTED_CONTENT, "\"", "->{k}", INTERPOLATED_KEY_IN_QUOTES},
+    {STRING_QQ_QUOTED_CONTENT, "{", "{k}", INTERPOLATED_KEY},
+    {STRING_QQ_QUOTED_CONTENT, "!", "->[0]", INTERPOLATED_INDEX},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    Scanner scanner = {0}, restored = {0};
+    if (cases[i].delimiter) {
+      assert(token(&scanner, START_DELIMITER, cases[i].delimiter) == START_DELIMITER);
+    }
+    // The delimiter reaches the subscript through the snapshot.
+    round_trip(&scanner, &restored);
+    bool valid[EXTERNAL_TOKEN_COUNT] = {0};
+    valid[cases[i].opener] = true;
+    valid[cases[i].content] = true;
+    Input subscript = input(cases[i].text, strlen(cases[i].text));
+    assert(scan(&restored, &subscript.lexer, valid));
+    assert(subscript.lexer.result_symbol == cases[i].opener);
+    assert(subscript.marked == subscript.end - 2);
+  }
+
+  // An ordinary opener cannot stand in for a disabled quoted opener.
+  Scanner scanner = {0};
+  bool valid[EXTERNAL_TOKEN_COUNT] = {[STRING_DOUBLE_QUOTED_CONTENT] = true, [INTERPOLATED_KEY] = true};
+  Input text = input("{k}", 3);
+  assert(scan(&scanner, &text.lexer, valid));
+  assert(text.lexer.result_symbol == STRING_DOUBLE_QUOTED_CONTENT);
+}
+
 static void test_qq_nesting(void) {
   Scanner scanner = {0}, restored = {0};
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
@@ -454,6 +495,7 @@ int main(void) {
   Scanner scanner = {0}, restored = {0};
   test_braced_elements(&scanner);
   test_scalar_digits(&scanner);
+  test_interpolated_subscripts();
   test_qq_nesting();
   test_quote_contexts();
   test_indented_heredoc_whitespace();

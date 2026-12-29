@@ -22,6 +22,14 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted
   keywords. Longer gaps can change the parse.
+- In a string that `"` delimits, an unbraced interpolated subscript can hold
+  a string written with escaped quotes, alone or joined with `.`, as in
+  `"$h{\"k\"}"` and `"$a[\"0\" . $i]"`. An escaped quote anywhere else in
+  the subscript, as in `"$h{lc(\"A\")}"`, is a syntax error although Perl
+  accepts it. With any other delimiter `\"k"` there is a reference to a
+  string, as in Perl. The [interpolation cases](test/corpus/interpolation.txt)
+  from "Escaped double-quoted key in an unbraced interpolated subscript" on
+  show both sides.
 - [Queries](queries/) recognize named subroutine, `method`, `func` and package
   declarations, bareword calls, common literals and variables. Lexical
   definitions cover scalar and list forms of `my` and `state`; they do not

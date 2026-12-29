@@ -44,6 +44,8 @@ enum TokenType {
   TRAILING_DOT_FLOAT,
   INTERPOLATED_INDEX,
   INTERPOLATED_KEY,
+  INTERPOLATED_INDEX_IN_QUOTES,
+  INTERPOLATED_KEY_IN_QUOTES,
   DECLARATOR_KEYWORD,
   EXTERNAL_TOKEN_COUNT,
 };
@@ -878,7 +880,8 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
 
   // Prefer adjacent subscripts to string text. In a regex, [ and { can
   // instead start a character class or a quantifier.
-  if ((valid_symbols[INTERPOLATED_INDEX] || valid_symbols[INTERPOLATED_KEY]) &&
+  if ((valid_symbols[INTERPOLATED_INDEX] || valid_symbols[INTERPOLATED_KEY] ||
+       valid_symbols[INTERPOLATED_INDEX_IN_QUOTES] || valid_symbols[INTERPOLATED_KEY_IN_QUOTES]) &&
       (valid_symbols[STRING_DOUBLE_QUOTED_CONTENT] || valid_symbols[STRING_QQ_QUOTED_CONTENT] ||
        valid_symbols[HEREDOC_CONTENT])) {
     const int32_t end = valid_symbols[STRING_QQ_QUOTED_CONTENT] ? scanner->end_delimiter_char : 0;
@@ -893,9 +896,12 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       advance(lexer);
     }
     const int32_t c = lexer->lookahead;
-    if ((c == '[' && valid_symbols[INTERPOLATED_INDEX]) ||
-        (c == '{' && valid_symbols[INTERPOLATED_KEY])) {
-      lexer->result_symbol = c == '[' ? INTERPOLATED_INDEX : INTERPOLATED_KEY;
+    // Only a string delimited by " writes a quote in a subscript as \".
+    const bool in_quotes = valid_symbols[STRING_DOUBLE_QUOTED_CONTENT] || end == '"';
+    const enum TokenType index = in_quotes ? INTERPOLATED_INDEX_IN_QUOTES : INTERPOLATED_INDEX;
+    const enum TokenType key = in_quotes ? INTERPOLATED_KEY_IN_QUOTES : INTERPOLATED_KEY;
+    if ((c == '[' && valid_symbols[index]) || (c == '{' && valid_symbols[key])) {
+      lexer->result_symbol = c == '[' ? index : key;
       advance(lexer);
       lexer->mark_end(lexer);
       return true;

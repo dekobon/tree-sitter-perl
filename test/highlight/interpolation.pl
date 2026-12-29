@@ -15,3 +15,7 @@ print "$arr[0] $h{y}";
 #       ^ variable
 #           ^ number
 #                 ^ string
+print "$h{\"k\"} $a[\"0\"]";
+#       ^ variable
+#           ^ string
+#                     ^ string

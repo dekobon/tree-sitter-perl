@@ -134,6 +134,27 @@ fn edit_braced_interpolation() {
 }
 
 #[test]
+fn edit_escaped_quote_subscripts() {
+    let source = r#"my $x = "$h{key}"; my $y = 1;"#;
+    check_replacement(source, "key", r#"\"key\""#);
+    let source = r#"my $x = "$h{\"a\"}{b}[0] $r->{\"k\"}"; my $y = 1;"#;
+    check_edit(source, r#"\"a"#);
+    check_replacement(source, "{b}", r#"{\"b\" . \"c\"}"#);
+    check_replacement(source, "[0]", r#"[\"0\"]"#);
+    check_replacement(source, r#"\"k\""#, "'k'");
+    check_replacement(source, r#"$h{\"a\"}"#, r#"${h{\"a\"}}"#);
+    // Only a string delimited by " writes a quote as \"; elsewhere \"a" is a
+    // reference to a string.
+    let source = r#"my $x = qq{$h{\"a"}[0]}; my $y = 1;"#;
+    check_edit(source, r#"\"a"#);
+    check_replacement(source, r#"\"a""#, "'a'");
+    check_replacement(r#"my $x = qq"$h{\"a\"}"; my $y = 1;"#, r#"\"a\""#, "a");
+    // A lone # in the key is text, not a comment that hides the closing quote.
+    check_replacement(r#"my $x = "$h{\"a\"}"; my $y = 1;"#, "a", "#");
+    check_edit(r##"my $x = "$h{\"#\"}"; my $y = 1;"##, "#");
+}
+
+#[test]
 fn edit_nested_interpolation() {
     check_replacement("qq{ {${h{q{key}}}} }; print 1;", "q{key}", "qq!key!");
     check_replacement("qq( (x $) z ); print 1;", "$)", "$y)");
