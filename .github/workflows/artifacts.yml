@@ -48,7 +48,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+        include:
+          - {os: ubuntu-latest, name: ubuntu-latest}
+          - {os: ubuntu-24.04-arm, name: ubuntu-24.04-arm}
+          - {os: macos-latest, name: macos-arm64}
+          # macos-latest is ARM64, so the x64 build is cross-compiled and not run.
+          - {os: macos-latest, name: macos-x64, arch: x64}
+          - {os: windows-latest, name: windows-latest}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -60,9 +66,12 @@ jobs:
       - run: npm ci
       - if: runner.os == 'Linux'
         run: npm run prebuildify -- --tag-libc glibc
-      - if: runner.os != 'Linux'
+      - if: runner.os != 'Linux' && !matrix.arch
         run: npm run prebuildify
+      - if: matrix.arch
+        run: npm run prebuildify -- --arch ${{ matrix.arch }}
       - name: Exercise the prebuild without a local build directory
+        if: '!matrix.arch'
         shell: bash
         run: |
           npm pack
@@ -71,7 +80,7 @@ jobs:
           node --test packed/package/bindings/node/binding_test.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: native-${{ matrix.os }}
+          name: native-${{ matrix.name }}
           overwrite: true
           path: prebuilds/
           if-no-files-found: error
@@ -82,7 +91,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+        include:
+          - {os: ubuntu-latest, name: ubuntu-latest, archs: native}
+          - {os: ubuntu-24.04-arm, name: ubuntu-24.04-arm, archs: native}
+          - {os: macos-latest, name: macos-arm64, archs: arm64}
+          # macos-latest is ARM64, so cibuildwheel cross-compiles x86_64 wheels.
+          - {os: macos-latest, name: macos-x64, archs: x86_64}
+          - {os: windows-latest, name: windows-latest, archs: native}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -90,11 +105,11 @@ jobs:
           ref: ${{ github.sha }}
       - uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         env:
-          CIBW_ARCHS: native
+          CIBW_ARCHS: ${{ matrix.archs }}
           CIBW_SKIP: '*-musllinux*'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: wheels-${{ matrix.os }}
+          name: wheels-${{ matrix.name }}
           overwrite: true
           path: wheelhouse/*.whl
           if-no-files-found: error
