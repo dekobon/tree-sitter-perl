@@ -547,3 +547,139 @@ print 1;
       function_name: (identifier))
     args: (arguments
       (integer))))
+
+============================================================
+signed keys in interpolated hash subscripts
+============================================================
+
+"$h{- and} $h{- sub} $r->{- state}";
+"${h{- not}} $h{-and} $h{- foo} $h{-1}";
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key)))))
+  (string_double_quoted
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (dash_bareword)))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (call_expression_with_bareword
+            (identifier)))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (integer))))))
+
+============================================================
+signed keys in qq strings and heredoc bodies
+============================================================
+
+qq{$h{- and}{- sub} $h{- q}};
+"$h{- sub { 1 }}";
+print <<EOT;
+$h{- state} $r->{- my}
+EOT
+
+---
+
+(source_file
+  (string_qq_quoted
+    (start_delimiter)
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))
+        (unary_expression
+          (keywords_in_hash_key))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (end_delimiter))
+  (string_double_quoted
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (anonymous_function
+            (block
+              (integer)))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      (identifier))
+    (arguments
+      (heredoc_initializer
+        (heredoc_start_identifier))))
+  (heredoc_body_statement
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (keywords_in_hash_key))))
+    (heredoc_end_identifier)))
+
+============================================================
+fat commas in interpolated hash subscripts
+============================================================
+
+"$h{sub => 1} ${h{state => 2}}";
+qq{$r->{-sep => ','}};
+
+---
+
+(source_file
+  (string_double_quoted
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        hash_key: (keywords_in_hash_key)
+        hash_key: (fat_comma)
+        hash_key: (integer)))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        hash_key: (keywords_in_hash_key)
+        hash_key: (fat_comma)
+        hash_key: (integer))))
+  (string_qq_quoted
+    (start_delimiter)
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        hash_key: (dash_bareword)
+        hash_key: (fat_comma)
+        hash_key: (string_single_quoted)))
+    (end_delimiter)))

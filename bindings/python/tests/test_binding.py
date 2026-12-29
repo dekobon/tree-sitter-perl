@@ -46,6 +46,20 @@ class TestPerl(unittest.TestCase):
             {"keyword": [(0, 3), (12, 19), (30, 33), (40, 47)], "string": []},
         )
 
+    def test_autoquoted_keys_before_fat_commas(self) -> None:
+        self.assert_highlights(
+            b"$r->{for => 1};", {"string": [(5, 8)], "keyword": []}
+        )
+        self.assert_highlights(
+            b'"$h{sub => 1}";', {"string": [(0, 14), (4, 7)], "keyword": []}
+        )
+        self.assert_highlights(
+            b"(- sub => , 1);", {"string": [(3, 6)], "keyword": []}
+        )
+        self.assert_highlights(
+            b"$r->{- sub { 1 }};", {"string": [], "keyword": [(7, 10)]}
+        )
+
     def test_postfix_last_index(self) -> None:
         self.assert_highlights(
             b"my $n = $arrayref->$#*; print 1;",

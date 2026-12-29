@@ -28,6 +28,25 @@
 - An escaped key such as `"${h{\"#\"}}"` or `"${h{\"${p}::$n\"}}"`, where
   `#`, `*`, `@` or `::` stands next to a quote or a variable, is no longer
   a syntax error.
+- Quote a keyword that follows a minus sign and blanks as the whole hash
+  subscript, as in `$h{- and}`, `$h{- state}` and `"$h{- sub}"`. The key is a
+  `unary_expression` holding `keywords_in_hash_key`, the shape of
+  `- and => 1`, in place of a zero-width call, a declaration or a syntax
+  error. `$h{- sub { 1 }}`, `$h{- foo()}` and `$h{-1}` remain expressions
+  ([#30](https://github.com/dekobon/tree-sitter-perl/issues/30)).
+- Quote `sub`, `state` and `require` before `=>` wherever an expression can
+  start, as `and` and `not` already are. `- sub => 1` has the shape of
+  `- and => 1`, `$x = require => 1` no longer holds a `require_statement`,
+  and `my $s = sub => 1` and `1 + state => 2` are no longer syntax errors.
+  A single parenthesised value after such a key has the shape it has after
+  any other key: `f(1, sub => (2))` holds the bare value. An empty element
+  after `=>` keeps both separators, as in `(- sub => , 1)`.
+- Accept a keyword or a dash bareword before `=>` in a hash subscript or
+  slice, as in `@h{and => 1}`, `@h{for => 1}` and `$h{-sep => ','}`, and a
+  call to a package named `for` or `foreach` there, as in `$h{for::bar()}`.
+  Dereferenced and interpolated subscripts such as `$r->{for => 1}` and
+  `"$h{sub => 1}"` also accept lists. Their `key` and `hash_key` fields
+  include each element and separator.
 
 ## [2.0.1]
 
