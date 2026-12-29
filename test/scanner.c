@@ -592,6 +592,26 @@ int main(void) {
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and\n=> 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not # c\n=> 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and $x") == -1);
+  // sub, state and require are keys only before `=>` or a closing brace.
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "state => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "require => 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "sub }") == KEYWORD_IN_SUBSCRIPT);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "sub { 1 }}") == -1);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "state $x}") == -1);
+  assert(token(&scanner, KEYWORD_IN_SUBSCRIPT, "require, 1}") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub { 1 } => 1") == -1);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "subs => 1") == -1);
+  // An empty element after the fat comma does not change the key.
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub => , 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub=>,1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "state =>\n=> 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "require => # c\n, 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub =>") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub => )") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "sub => =~ 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and => , 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&scanner, KEYWORD_BEFORE_COMMA, "my => => 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "and, 1") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not, 1") == -1);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, "not($x)") == -1);
@@ -609,6 +629,9 @@ int main(void) {
   assert(bounded == -1 && (size_t)(rest_gap - gap) <= strlen("y") + SIGNATURE_LOOKAHEAD);
   memcpy(gap + SIGNATURE_LOOKAHEAD / 2, "\n=> 1", 6);
   assert(token(&scanner, KEYWORD_BEFORE_COMMA, gap) == KEYWORD_BEFORE_COMMA);
+  // The scanner stops at the fat comma, before any comment or value.
+  const char *rest_value = scan_text(&scanner, KEYWORD_BEFORE_COMMA, "sub => # c\n, 1", &bounded);
+  assert(bounded == KEYWORD_BEFORE_COMMA && strcmp(rest_value, "> # c\n, 1") == 0);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "") == -1);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo") == -1);
   assert(token(&scanner, DASH_BAREWORD_BEFORE_COMMA, "-foo =") == -1);
@@ -623,6 +646,8 @@ int main(void) {
   assert(token(&restored, DASH_BAREWORD_BEFORE_COMMA, "-foo =>1") == DASH_BAREWORD_BEFORE_COMMA);
   assert(token(&restored, DASH_BAREWORD_BEFORE_COMMA, "-foo\n=> 1") == -1);
   assert(token(&restored, KEYWORD_BEFORE_COMMA, "and\n=> 1") == -1);
+  assert(token(&restored, KEYWORD_BEFORE_COMMA, "sub => , 1") == KEYWORD_BEFORE_COMMA);
+  assert(token(&restored, KEYWORD_BEFORE_COMMA, "sub =>\n, 1") == KEYWORD_BEFORE_COMMA);
   assert(token(&restored, DASH_BAREWORD_IN_SUBSCRIPT, "-foo\n}") == -1);
   assert(token(&restored, DECLARATOR_KEYWORD, "method foo {") == DECLARATOR_KEYWORD);
   assert(token(&restored, DECLARATOR_KEYWORD, "method foo\n{") == -1);

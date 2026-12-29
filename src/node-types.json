@@ -576,6 +576,10 @@
             "named": true
           },
           {
+            "type": "fat_comma",
+            "named": true
+          },
+          {
             "type": "floating_point",
             "named": true
           },
@@ -613,6 +617,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {
@@ -5254,6 +5262,10 @@
             "named": true
           },
           {
+            "type": "fat_comma",
+            "named": true
+          },
+          {
             "type": "floating_point",
             "named": true
           },
@@ -5291,6 +5303,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {
@@ -5712,7 +5728,7 @@
         ]
       },
       "key": {
-        "multiple": false,
+        "multiple": true,
         "required": true,
         "types": [
           {
@@ -5737,6 +5753,10 @@
           },
           {
             "type": "dash_bareword",
+            "named": true
+          },
+          {
+            "type": "fat_comma",
             "named": true
           },
           {
@@ -5777,6 +5797,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {

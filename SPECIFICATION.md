@@ -22,6 +22,17 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted
   keywords. Longer gaps can change the parse.
+- A keyword after a minus sign and blanks that is the whole hash subscript,
+  as in `$h{- and}`, is a `unary_expression` holding `keywords_in_hash_key`.
+  Perl quotes the word only when spaces and tabs alone surround it. The
+  grammar also accepts newlines and comments there, and such a key as the
+  last of a list, as in `@h{'a', - and}`. Perl rejects most of those forms.
+  It reads `require`, `goto` and the quote-like operators there as operators
+  under the minus, so `@h{1, - m}}}`, where `}` delimits a pattern, is a
+  syntax error here. Any other word, as in `$h{- foo}` or
+  `$h{- __PACKAGE__}`, stays a call or a literal under the minus although
+  Perl quotes it too. The [autoquote cases](test/corpus/autoquote.txt) show
+  both sides.
 - In a string that `"` delimits, an unbraced interpolated subscript can hold
   a string written with escaped quotes, alone or joined with `.`, as in
   `"$h{\"k\"}"` and `"$a[\"0\" . $i]"`. An escaped quote anywhere else in

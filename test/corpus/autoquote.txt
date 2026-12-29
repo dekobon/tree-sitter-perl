@@ -648,3 +648,581 @@ $h{q{foo}};
     (string_q_quoted
       (start_delimiter)
       (end_delimiter))))
+
+============================================================
+keywords after a spaced minus in hash subscripts
+============================================================
+
+$h{- and};
+$h{- state};
+$h{- sub};
+$h{ -	not };
+$h{- require};
+$h{- my};
+$h{- foreach};
+$h{- q};
+$r->{- sub}{- and};
+@h{- state};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (hash_access_variable
+      (scalar_variable)
+      (arrow_operator)
+      (unary_expression
+        (keywords_in_hash_key)))
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (array_variable)
+    (unary_expression
+      (keywords_in_hash_key))))
+
+============================================================
+a spaced minus before an expression in a hash subscript
+============================================================
+
+$h{- foo};
+$h{- foo()};
+$h{-1};
+$h{- 1};
+$h{- $x};
+$h{- sub { 1 }};
+$h{- state $x};
+$h{- not $x};
+$h{- require Foo};
+$h{- q{a}};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (call_expression_with_bareword
+        (identifier))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          (identifier))
+        (array))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (integer)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (integer)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (scalar_variable)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (anonymous_function
+        (block
+          (integer)))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (variable_declaration
+        (scope)
+        (scalar_variable))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (unary_expression
+        (scalar_variable))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (require_statement
+        (package_name
+          (identifier)))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (string_q_quoted
+        (start_delimiter)
+        (end_delimiter)))))
+
+============================================================
+quote-like and special keywords after a spaced minus
+============================================================
+
+$h{- m} =~ m{x};
+$h{- tr};
+%h{- qw};
+$h{- __END__};
+$h{- sub => 1};
+print 1;
+
+---
+
+(source_file
+  (binary_expression
+    (hash_access_variable_simple
+      (scalar_variable)
+      (unary_expression
+        (keywords_in_hash_key)))
+    (pattern_matcher_m
+      (start_delimiter)
+      (regex_pattern_content)
+      (end_delimiter)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (hash_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key))
+    (fat_comma)
+    (integer))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      (identifier))
+    (arguments
+      (integer))))
+
+============================================================
+keywords after a spaced minus before a fat comma
+============================================================
+
+(- and => 1, - sub => 2, - state => 3, - require => 4);
+f(- sub => 1);
+(- sub { 1 }, - require Foo);
+@h{- require, 1};
+
+---
+
+(source_file
+  (array
+    (unary_expression
+      (keywords_in_hash_key))
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (unary_expression
+      (keywords_in_hash_key))
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (unary_expression
+      (keywords_in_hash_key))
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (unary_expression
+      (keywords_in_hash_key))
+    (fat_comma)
+    (integer))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      (identifier))
+    (array
+      (unary_expression
+        (keywords_in_hash_key))
+      (fat_comma)
+      (integer)))
+  (array
+    (unary_expression
+      (anonymous_function
+        (block
+          (integer))))
+    (normal_comma)
+    (unary_expression
+      (require_statement
+        (package_name
+          (identifier)))))
+  (hash_access_variable_simple
+    (array_variable)
+    (unary_expression
+      (require_statement))
+    (normal_comma)
+    (integer)))
+
+============================================================
+a newline or comment after the minus of a keyword key is accepted
+============================================================
+
+$h{-
+and};
+$h{- # c
+sub};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (comments)
+      (keywords_in_hash_key))))
+
+============================================================
+keywords before a fat comma in hash slices
+============================================================
+
+@h{sub => 1};
+@h{state => 1, require => 2};
+%h{and => 1, not => 2};
+@h{'a', for => 2};
+$h{a}{sub => 1};
+@$r{require => 1};
+print $h{sub => 1};
+@h{subs => 1};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (array_variable)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (array_variable)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (hash_variable)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (array_variable)
+    (string_single_quoted)
+    (normal_comma)
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (hash_access_variable_simple
+      (scalar_variable)
+      (identifier))
+    (keywords_in_hash_key)
+    (fat_comma)
+    (integer))
+  (array_dereference
+    (hash_access_variable_simple
+      (scalar_variable)
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      (identifier))
+    (arguments
+      (hash_access_variable_simple
+        (scalar_variable)
+        (keywords_in_hash_key)
+        (fat_comma)
+        (integer))))
+  (hash_access_variable_simple
+    (array_variable)
+    (identifier)
+    (fat_comma)
+    (integer)))
+
+============================================================
+dash barewords before a fat comma in hash slices
+============================================================
+
+@h{-foo => 1};
+@h{-foo => 1, -bar => 2};
+$RE{num}{-sep => ','};
+@h{-$x => 1};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (array_variable)
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (array_variable)
+    (dash_bareword)
+    (fat_comma)
+    (integer)
+    (normal_comma)
+    (dash_bareword)
+    (fat_comma)
+    (integer))
+  (hash_access_variable_simple
+    (hash_access_variable_simple
+      (scalar_variable)
+      (identifier))
+    (dash_bareword)
+    (fat_comma)
+    (string_single_quoted))
+  (hash_access_variable_simple
+    (array_variable)
+    (unary_expression
+      (scalar_variable))
+    (fat_comma)
+    (integer)))
+
+============================================================
+qualified loop names in hash subscripts are calls
+============================================================
+
+$h{for::bar()};
+$h{foreach::test()};
+$r->{for::bar()};
+$h{- for::bar()};
+$h{- foreach::test()};
+$h{for};
+$h{- foreach};
+"$h{- for::bar()} ${h{for::x()}}";
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (scalar_variable)
+    (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        (package_name
+          (identifier))
+        (identifier))
+      (array)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        (package_name
+          (identifier))
+        (identifier))
+      (array)))
+  (hash_access_variable
+    (scalar_variable)
+    (arrow_operator)
+    (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        (package_name
+          (identifier))
+        (identifier))
+      (array)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          (package_name
+            (identifier))
+          (identifier))
+        (array))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          (package_name
+            (identifier))
+          (identifier))
+        (array))))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (keywords_in_hash_key))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (string_double_quoted
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (unary_expression
+          (call_expression_with_args_with_brackets
+            (call_expression_with_bareword
+              (package_name
+                (identifier))
+              (identifier))
+            (array)))))
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        (call_expression_with_args_with_brackets
+          (call_expression_with_bareword
+            (package_name
+              (identifier))
+            (identifier))
+          (array))))))
+
+============================================================
+a signed keyword key ending a list and a literal after a spaced minus
+============================================================
+
+@h{'a', - and};
+@h{'a', - require};
+$h{- __PACKAGE__};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    (array_variable)
+    (string_single_quoted)
+    (normal_comma)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (array_variable)
+    (string_single_quoted)
+    (normal_comma)
+    (unary_expression
+      (keywords_in_hash_key)))
+  (hash_access_variable_simple
+    (scalar_variable)
+    (unary_expression
+      (special_literal))))
+
+============================================================
+a pattern that closing braces delimit after a signed key is unsupported
+:error
+============================================================
+
+@h{1, - m}}};
+
+---
+
+============================================================
+an empty element after a keyword key
+============================================================
+
+(sub => , 1);
+(state => => 1);
+foo require => , 1;
+(- sub => , 1);
+@h{- state => => 2};
+
+---
+
+(source_file
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (normal_comma)
+    (integer))
+  (array
+    (keywords_in_hash_key)
+    (fat_comma)
+    (fat_comma)
+    (integer))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      (identifier))
+    (arguments
+      (keywords_in_hash_key)
+      (fat_comma)
+      (normal_comma)
+      (integer)))
+  (array
+    (unary_expression (keywords_in_hash_key))
+    (fat_comma)
+    (normal_comma)
+    (integer))
+  (hash_access_variable_simple
+    (array_variable)
+    (unary_expression (keywords_in_hash_key))
+    (fat_comma)
+    (fat_comma)
+    (integer)))
+
+============================================================
+fat commas in dereferenced hash subscripts
+============================================================
+
+$r->{for => 1};
+$r->{-sep => ','};
+$r->{- sub => 1};
+$r->{- sub { 1 }};
+
+---
+
+(source_file
+  (hash_access_variable
+    hash_variable: (scalar_variable)
+    (arrow_operator)
+    key: (keywords_in_hash_key)
+    key: (fat_comma)
+    key: (integer))
+  (hash_access_variable
+    hash_variable: (scalar_variable)
+    (arrow_operator)
+    key: (dash_bareword)
+    key: (fat_comma)
+    key: (string_single_quoted))
+  (hash_access_variable
+    hash_variable: (scalar_variable)
+    (arrow_operator)
+    key: (unary_expression variable: (keywords_in_hash_key))
+    key: (fat_comma)
+    key: (integer))
+  (hash_access_variable
+    hash_variable: (scalar_variable)
+    (arrow_operator)
+    key: (unary_expression
+      variable: (anonymous_function body: (block (integer))))))

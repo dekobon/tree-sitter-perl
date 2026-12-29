@@ -53,6 +53,59 @@ fn edit_autoquoted_keys() {
     check_replacement("my %h = (y/a/b/);", "/a/b/", " => 1");
     check_replacement("$h{q};", "}", "{foo}}");
     check_replacement("$h{q{foo}};", "{foo}", "");
+    // A spaced minus is part of the key only while the keyword stands alone.
+    check_replacement("$h{- and};", "- and", "-and");
+    check_replacement("$h{- sub};", "}", " { 1 }}");
+    check_replacement("$h{- sub { 1 }};", " { 1 }", "");
+    check_replacement("$h{- state};", "state", "state $x");
+    check_replacement("$h{- not $x};", " $x", "");
+    check_replacement("my $s = \"$h{- and}\";", "- and", "- foo()");
+    check_edit("my $v = $h{- and};\n", "{- and");
+    check_replacement("my %h = (- sub => 1);", " => 1", " { 1 }");
+    check_replacement("my %h = (- sub { 1 });", " { 1 }", " => 1");
+    check_replacement("my %h = (- state => 1);", "=> 1", "$x");
+    check_replacement("@h{- require};", "}", ", 1}");
+    // A keyword or a dash key before a fat comma is a key in a slice as well.
+    check_replacement("@h{sub => 1};", " => 1", "");
+    check_replacement("@h{sub};", "}", " => 1}");
+    check_replacement("@h{state => 1, require => 2};", "require", "required");
+    check_replacement("@h{-foo => 1};", " => 1", "");
+    check_replacement("$r->{for};", "}", " => 1}");
+    check_replacement("$r->{- sub => 1};", " => 1", " { 1 }");
+    check_replacement("\"$h{sub => 1}\";", " => 1", "");
+    check_replacement("\"${h{state}}\";", "state", "state => 2");
+    check_replacement("qq{$r->{-sep => ','}};", " => ','", "");
+    // A qualified name that starts with a loop keyword is a call.
+    check_replacement("$h{- for};", "for", "for::bar()");
+    check_replacement("$h{- for::bar()};", "::bar()", "");
+    check_replacement("$h{foreach};", "}", "::test()}");
+    // An empty element after a fat comma keeps the keyword and both separators.
+    check_replacement("(sub => 1);", "1", ", 1");
+    check_replacement("(sub => , 1);", ", ", "");
+    check_replacement("(- sub => 1);", "1", ", 1");
+    check_replacement("@h{- state => => 2};", "=> =>", "=>");
+}
+
+#[test]
+fn signed_keyword_key_keeps_its_fields() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    // The subscript must not answer for the fields of the key inside it.
+    for source in ["$h{- and};", "$r->{- sub};"] {
+        let tree = parser.parse(source, None).unwrap();
+        assert!(!tree.root_node().has_error(), "{}", source);
+        let access = tree.root_node().named_child(0).unwrap();
+        for field in ["operator", "variable"] {
+            assert!(access.child_by_field_name(field).is_none(), "{}", source);
+        }
+        let key = access.child_by_field_name("key").unwrap();
+        assert_eq!(key.kind(), "unary_expression");
+        assert_eq!(key.child_by_field_name("operator").unwrap().kind(), "-");
+        let word = key.child_by_field_name("variable").unwrap();
+        assert_eq!(word.kind(), "keywords_in_hash_key");
+    }
 }
 
 #[test]

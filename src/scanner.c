@@ -560,13 +560,13 @@ static bool is_autoquoted_keyword(const char *word, size_t len) {
       return is_quote_operator(word, len) || (len == 2 && memcmp(word, "my", 2) == 0);
     case 3:
       return memcmp(word, "and", 3) == 0 || memcmp(word, "for", 3) == 0 ||
-             memcmp(word, "not", 3) == 0 || memcmp(word, "our", 3) == 0;
+             memcmp(word, "not", 3) == 0 || memcmp(word, "our", 3) == 0 || memcmp(word, "sub", 3) == 0;
     case 4:
       return memcmp(word, "goto", 4) == 0;
     case 5:
-      return memcmp(word, "bless", 5) == 0 || memcmp(word, "local", 5) == 0;
+      return memcmp(word, "bless", 5) == 0 || memcmp(word, "local", 5) == 0 || memcmp(word, "state", 5) == 0;
     case 7:
-      return memcmp(word, "__END__", 7) == 0 || memcmp(word, "foreach", 7) == 0;
+      return memcmp(word, "__END__", 7) == 0 || memcmp(word, "foreach", 7) == 0 || memcmp(word, "require", 7) == 0;
     case 8:
       return memcmp(word, "__DATA__", 8) == 0;
     default:

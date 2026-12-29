@@ -1298,7 +1298,7 @@ export default grammar({
     ),
 
     arguments: $ => prec.right(PRECEDENCE.COMMA_OPERATORS,
-      commmaSeparatedWithoutOuterBrackets($, $._expression),
+      commaSeparated($, $._expression, false),
     ),
 
     spaced_arguments: $ => prec.right(PRECEDENCE.LOWEST, seq(
@@ -1606,9 +1606,7 @@ export default grammar({
     _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', choice(
       $._expression, $._quoted_subscript,
     )), ']'),
-    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', choice(
-      getHashKeyValues($), $._quoted_subscript,
-    )), '}'),
+    _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', $._quoted_hash_keys), '}'),
 
     // A closing brace in ${name} ends the interpolation even before [0].
     // Only a string delimited by " writes a quote as \"; in qq{} and in a
@@ -1620,10 +1618,8 @@ export default grammar({
       ))),
     ), ']'),
     _string_key: $ => seq(choice(
-      seq($._interpolated_key, field('hash_key', getHashKeyValues($))),
-      seq($._interpolated_key_in_quotes, field('hash_key', choice(
-        getHashKeyValues($), $._quoted_subscript,
-      ))),
+      seq($._interpolated_key, field('hash_key', $._hash_keys)),
+      seq($._interpolated_key_in_quotes, field('hash_key', $._quoted_hash_keys)),
     ), '}'),
     hash_access_in_interpolation: $ => seq(
       alias($._unbraced_scalar, $.scalar_variable),
@@ -1703,14 +1699,13 @@ export default grammar({
       ),
     )),
 
+    _hash_keys: $ => hashKeyList($, getHashKeyValues($)),
+    _quoted_hash_keys: $ => hashKeyList($, choice(getHashKeyValues($), $._quoted_subscript)),
+
     hash_access_variable_simple: $ => prec.left(PRECEDENCE.TERM, seq(
       field('hash_variable', getHashKeySimpleLeft($)),
       '{',
-      field('key', prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
-        getHashKeyValues($),
-        repeat(seq($._comma_operator, getHashKeyValues($))),
-        optional($._comma_operator),
-      ))),
+      field('key', $._hash_keys),
       '}',
     )),
 
@@ -1718,8 +1713,7 @@ export default grammar({
       field('hash_variable', getLValueRules($)),
       $.arrow_operator,
       '{',
-      // field('key', commaSeparated($, $._expression)),
-      field('key', getHashKeyValues($)),
+      field('key', $._hash_keys),
       '}',
     )),
 
@@ -1753,7 +1747,7 @@ export default grammar({
     ),
 
     array: $ => prec.left(PRECEDENCE.TERM, with_brackets(
-      optional(commmaSeparatedWithoutOuterBrackets($, $._expression))
+      optional(commaSeparated($, $._expression, false))
     )),
 
     array_ref: $ => prec.left(PRECEDENCE.TERM, seq(
@@ -1851,6 +1845,20 @@ export default grammar({
     //   )),
     // )),
 
+    // Perl also quotes a word that follows a minus and blanks when the two
+    // are the whole subscript: $h{- and}, $h{- sub}. Without the blanks the
+    // scanner reads one dash_bareword. The scanner yields the keyword only
+    // before the closing brace, so $h{- sub { 1 }}, $h{- for::bar()} and
+    // @h{- require, 1} stay expressions.
+    //
+    // Always aliased to unary_expression, the shape of the same key before a
+    // fat comma: - and => 1. The rule is visible because the subscript would
+    // inherit the fields of a hidden rule.
+    signed_keyword_key: $ => seq(
+      field('operator', '-'),
+      field('variable', alias($._keyword_in_subscript, $.keywords_in_hash_key)),
+    ),
+
     keywords_in_hash_key: $ => prec.left(PRECEDENCE.TERM,
       choice(
         'sub',
@@ -1866,6 +1874,11 @@ export default grammar({
     method_arrow_operator: $ => prec.left(PRECEDENCE.ARROW_OPERATOR, '->'),
 
     _comma_operator: $ => prec(PRECEDENCE.COMMA_OPERATORS, choice($.normal_comma, $.fat_comma)),
+    // Perl permits an empty element after a fat comma, even when the key
+    // is an expression like - sub. The scanner only needs to see the =>.
+    _list_separator: $ => prec.right(PRECEDENCE.COMMA_OPERATORS, choice(
+      $.normal_comma, seq($.fat_comma, optional($._comma_operator)),
+    )),
     normal_comma: $ => ',',
     fat_comma: $ => '=>',
 
@@ -1908,22 +1921,20 @@ function commaItem($, rule, wrapBrackets) {
     : base;
 }
 
-function commaSeparated($, rule) {
+function commaSeparated($, rule, wrapFirst = true) {
+  const separator = rule.name === '_expression' ? $._list_separator : $._comma_operator;
   return prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
-    // rule,
-    // repeat(seq($._comma_operator, prec(PRECEDENCE.COMMA_OPERATORS, rule))),
-    // optional($._comma_operator), // in perl so far you could have this
-    commaItem($, rule, true),
-    optional(repeat(prec.left(PRECEDENCE.COMMA_OPERATORS, seq($._comma_operator, prec(PRECEDENCE.COMMA_OPERATORS, commaItem($, rule, true)))))),
-    optional($._comma_operator), // in perl so far you could have this
+    commaItem($, rule, wrapFirst),
+    repeat(prec.left(PRECEDENCE.COMMA_OPERATORS, seq(separator, prec(PRECEDENCE.COMMA_OPERATORS, commaItem($, rule, true))))),
+    optional(separator),
   ));
 }
 
-function commmaSeparatedWithoutOuterBrackets($, rule) {
+function hashKeyList($, key) {
   return prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
-    commaItem($, rule, false),
-    optional(repeat(prec.left(PRECEDENCE.COMMA_OPERATORS, seq($._comma_operator, prec(PRECEDENCE.COMMA_OPERATORS, commaItem($, rule, true)))))),
-    optional($._comma_operator),
+    key,
+    repeat(seq($._list_separator, key)),
+    optional($._list_separator),
   ));
 }
 
@@ -2004,8 +2015,12 @@ function getHashKeyValues($) {
   return choice(
     $.keywords_in_hash_key,
     alias($._keyword_in_subscript, $.keywords_in_hash_key),
-    alias(choice('for', 'foreach'), $.keywords_in_hash_key),
     alias($._dash_bareword_in_subscript, $.dash_bareword),
+    // The scanner claims a word before a fat comma in a subscript as well:
+    // @h{sub => 1}, $h{-sep => ','}.
+    alias($._keyword_before_comma, $.keywords_in_hash_key),
+    alias($._dash_bareword_before_comma, $.dash_bareword),
+    alias($.signed_keyword_key, $.unary_expression),
     $.unary_expression,
     $.array,
     $.word_list_qw,
