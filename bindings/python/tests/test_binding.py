@@ -123,6 +123,23 @@ class TestPerl(unittest.TestCase):
             [b"$x", b"$y", b"@rest", b"$a", b"$b"],
         )
 
+    def test_declaration_parameters(self) -> None:
+        language = Language(perl.language())
+        source = files(queries).joinpath("locals.scm").read_text(encoding="utf-8")
+        query = Query(language, source)
+        for keyword in (b"method", b"func"):
+            root = Parser(language).parse(
+                keyword + b" greet($x, $name = $default) { return $name; }"
+            ).root_node
+            self.assertFalse(root.has_error, str(root))
+            captures = QueryCursor(query).captures(root)
+            self.assertIn(
+                "function_definition_without_sub", [n.type for n in captures["local.scope"]]
+            )
+            self.assertCountEqual(
+                [n.text for n in captures["local.definition"]], [b"$x", b"$name"]
+            )
+
     def test_heredoc(self) -> None:
         parser = Parser(Language(perl.language()))
         root = parser.parse(b"print <<EOF;\nhello\nEOF\n").root_node

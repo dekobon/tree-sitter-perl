@@ -6,3 +6,7 @@ sub greet { hello(); }
 
     greet(); hello();
 #   ^ reference.call
+
+method greet_all { greet(); }
+#      ^ definition.function
+#                  ^ reference.call

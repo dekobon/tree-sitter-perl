@@ -5,6 +5,20 @@
 - Only spaces and tabs may indent a `<<~` heredoc terminator. Form feeds
   and vertical tabs stay in the body, and the terminator's range excludes
   preceding blank lines ([#28](https://github.com/dekobon/tree-sitter-perl/issues/28)).
+- Keep named `method` and `func` declarations as `call_expression_with_sub`
+  whatever follows them, including at the end of input, with a signature
+  or with a name such as `m`. `method(1)` and `func(2)` remain calls. A call
+  shaped like a declaration, such as `func map { ... } @list;`, now parses as
+  one. A name that is a block keyword, or a quote operator touching its
+  delimiter as in `method y($v) { ... }`, is still not declared
+  ([#29](https://github.com/dekobon/tree-sitter-perl/issues/29)).
+- Highlight and tag the names that `method` and `func` declare, and scope
+  their signature parameters.
+- Keep a heredoc body when blanks, or code such as `method x { 1 }` or `1.;`,
+  follow the statement that names it on the same line.
+- Skip the same blanks as the grammar, in every locale, around an autoquoted
+  key such as `and => 1`, and bound the search for its `=>` or `}`. A line of
+  `y #a#b#` operators no longer parses in quadratic time.
 
 ## [2.0.1]
 

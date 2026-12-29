@@ -284,3 +284,30 @@ EOF
             (heredoc_start_identifier))))
       (heredoc_body_statement
         (heredoc_end_identifier)))
+
+=================================================
+code after the statement that names a here-doc
+=================================================
+
+print <<EOF; method x { 1 }
+hello
+EOF
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (heredoc_initializer
+        (heredoc_start_identifier))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      body: (block
+        (integer))))
+  (heredoc_body_statement
+    (heredoc_end_identifier)))

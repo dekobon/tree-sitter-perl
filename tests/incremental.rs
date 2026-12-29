@@ -56,6 +56,48 @@ fn edit_autoquoted_keys() {
 }
 
 #[test]
+fn edit_method_and_func_declarations() {
+    // The declarator token depends on text after it, up to the block.
+    check_replacement("method foo { 1 }", "foo {", "foo, {");
+    check_replacement("method foo, { 1 }", "foo,", "foo");
+    check_replacement("func foo($x) { 1 }", " { 1 }", ";");
+    check_replacement("func foo($x);", ";", " { 1 }");
+    check_replacement("method foo { 1 }\nsub g;\n", "method", "methods");
+    check_replacement("methods foo { 1 }\nsub g;\n", "methods", "method");
+    check_replacement("method m { 1 }\nsub g;\n", "m {", "foo {");
+    check_edit("func foo { 1 }\n", "func");
+    check_edit("method foo :lvalue { 1 }\n", "foo :");
+    // Comments and quote variables in a signature are part of the lookahead.
+    check_replacement("method foo(# it's (\n  $x) { 1 }\n", "# it's (", "");
+    check_replacement("method foo(\n  $x) { 1 }\n", "(", "(# it's (");
+    check_replacement("method foo($x = $') { 1 }\n", "$'", "')'");
+    check_replacement("method foo(#) {\n1);\n", "#) {", "#");
+    check_replacement("method foo(q!) {!);", ") {", "text");
+    check_replacement("method foo($x = q{)}) { 1 }", "q{)}", "qq{(}");
+}
+
+#[test]
+fn bounded_scanner_lookahead() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    // The scanner sees a comment where the parser sees a quote delimiter or
+    // the text of a string, so every statement on the line looks ahead.
+    for statement in ["func a(/ #/); ", r"func a(/\) #/); ", "$x = q #a#; "] {
+        let source = statement.repeat(20_000) + "\n";
+        let started = std::time::Instant::now();
+        let tree = parser.parse(&source, None).unwrap();
+        assert!(!tree.root_node().has_error(), "{}", statement);
+        assert!(
+            started.elapsed().as_secs() < 10,
+            "lookahead regression: {}",
+            statement
+        );
+    }
+}
+
+#[test]
 fn edit_pod_and_terms() {
     check_replacement("=pod\n=cutlery\nmy $x = 1;\n", "lery", "");
     check_replacement("=pod\n=cut\nmy $x = 1;\n", "=cut", "=cutlery");
@@ -150,6 +192,47 @@ fn edit_regex_pattern() {
 #[test]
 fn edit_second_heredoc() {
     check_edit("print(<<A, <<B);\nfirst\nA\nsecond\nB\n1;\n", "sec");
+}
+
+#[test]
+fn blanks_after_heredoc_opener() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for blanks in [" ", "\t", " \t ", "\x0c", "\u{a0}"] {
+        for newline in ["\n", "\r\n"] {
+            let source = format!("print <<EOF;{blanks}\nbody\nEOF\n1;\n").replace('\n', newline);
+            let tree = parser.parse(&source, None).unwrap();
+            let root = tree.root_node();
+            assert!(!root.has_error(), "{:?}", source);
+            let kind = |row| root.named_child(row).unwrap().kind();
+            assert_eq!(kind(1), "heredoc_body_statement", "{source:?}");
+            assert_eq!(kind(2), "integer", "{source:?}");
+        }
+    }
+    check_replacement("my $t = <<EOF;\nbody\nEOF\n1;\n", ";", "; \t");
+    check_replacement("my $t = <<EOF; \t\nbody\nEOF\n1;\n", " \t", "");
+}
+
+#[test]
+fn code_after_heredoc_opener() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    // The scanner reads the rest of the line as it reads any other code.
+    for code in ["method x { 1 }", "my %h = (and => 1, -x => 2);", "1.;"] {
+        let source = format!("print <<EOF; {code}\nbody\nEOF\n");
+        let tree = parser.parse(&source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{:?}", source);
+        let body = root.named_child(2).unwrap();
+        assert_eq!(body.kind(), "heredoc_body_statement", "{source:?}");
+    }
+    check_replacement("print <<EOF; method x { 1 }\nbody\nEOF\n", "x {", "foo {");
+    check_replacement("print <<EOF; method foo { 1 }\nbody\nEOF\n", " { 1 }", ";");
+    check_replacement("print <<EOF; print 1;\nbody\nEOF\n", "; print", ";  print");
 }
 
 #[test]
