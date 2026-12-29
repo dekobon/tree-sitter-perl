@@ -19,6 +19,15 @@
 - Skip the same blanks as the grammar, in every locale, around an autoquoted
   key such as `and => 1`, and bound the search for its `=>` or `}`. A line of
   `y #a#b#` operators no longer parses in quadratic time.
+- Accept an escaped double-quoted key in an unbraced interpolated subscript
+  of a string that `"` delimits, such as `"$h{\"k\"}"`, `"$r->{\"k\"}"` and
+  `"$a[\"0\"]"`, alone or joined with `.` as in the braced form. The
+  statements after such a string are no longer lost. An escaped quote
+  elsewhere in a subscript, as in `"$h{lc(\"A\")}"`, remains a syntax error
+  ([#31](https://github.com/dekobon/tree-sitter-perl/issues/31)).
+- An escaped key such as `"${h{\"#\"}}"` or `"${h{\"${p}::$n\"}}"`, where
+  `#`, `*`, `@` or `::` stands next to a quote or a variable, is no longer
+  a syntax error.
 
 ## [2.0.1]
 

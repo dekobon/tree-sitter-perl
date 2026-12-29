@@ -123,6 +123,7 @@ fn quote_like_content() {
         "tr/a\0b/c\0d/",
         "y/\0/b/",
         "\"${hash{\\\"a\0b\\\"}}\"",
+        "\"$hash{\\\"a\0b\\\"}\"",
     ] {
         check(
             &format!("{};\nmy $y = 1;", expression),

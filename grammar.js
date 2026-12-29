@@ -127,6 +127,9 @@ export default grammar({
     $._trailing_dot_float,
     $._interpolated_index,
     $._interpolated_key,
+    // the same subscripts in a string delimited by ", where \" is a quote
+    $._interpolated_index_in_quotes,
+    $._interpolated_key_in_quotes,
     // `method` or `func` that starts a named declaration: method foo { ... }
     $._declarator_keyword,
   ],
@@ -1586,8 +1589,10 @@ export default grammar({
       $._braced_key, repeat(choice($._braced_index, $._braced_key)), '}',
     ),
     // In a double-quoted interpolation the inner quotes can be written as \".
+    // The text outranks every token that matches the same characters, such as
+    // the # of a comment, the * of a glob and the :: of a package name.
     _escaped_subscript_string: $ => seq(
-      '\\"', repeat(choice(SUBSCRIPT_TEXT, SUBSCRIPT_ESCAPE, '\\$', $.interpolation)), '\\"',
+      '\\"', repeat(choice(token(prec(1, SUBSCRIPT_TEXT)), SUBSCRIPT_ESCAPE, '\\$', $.interpolation)), '\\"',
     ),
     _quoted_subscript: $ => choice(
       alias($._escaped_subscript_string, $.string_double_quoted),
@@ -1606,8 +1611,20 @@ export default grammar({
     )), '}'),
 
     // A closing brace in ${name} ends the interpolation even before [0].
-    _string_index: $ => seq($._interpolated_index, field('index', $._expression), ']'),
-    _string_key: $ => seq($._interpolated_key, field('hash_key', getHashKeyValues($)), '}'),
+    // Only a string delimited by " writes a quote as \"; in qq{} and in a
+    // heredoc \"k" is a reference to a string.
+    _string_index: $ => seq(choice(
+      seq($._interpolated_index, field('index', $._expression)),
+      seq($._interpolated_index_in_quotes, field('index', choice(
+        $._expression, $._quoted_subscript,
+      ))),
+    ), ']'),
+    _string_key: $ => seq(choice(
+      seq($._interpolated_key, field('hash_key', getHashKeyValues($))),
+      seq($._interpolated_key_in_quotes, field('hash_key', choice(
+        getHashKeyValues($), $._quoted_subscript,
+      ))),
+    ), '}'),
     hash_access_in_interpolation: $ => seq(
       alias($._unbraced_scalar, $.scalar_variable),
       $._string_key, repeat(choice($._string_index, $._string_key)),

@@ -174,3 +174,376 @@ print 1;
   (call_expression_with_spaced_args
     (call_expression_with_bareword (identifier))
     (arguments (integer))))
+
+=================================================
+Escaped double-quoted key in an unbraced interpolated subscript
+=================================================
+
+my %h = (k => 5);
+my $x = "$h{\"k\"}";
+my $y = 1;
+print $x;
+
+---
+
+(source_file
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (hash_variable))
+    variable: (array
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (string_double_quoted
+      (interpolation
+        (hash_access_in_interpolation
+          (scalar_variable)
+          hash_key: (string_double_quoted)))))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (integer))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (scalar_variable))))
+
+=================================================
+Escaped quotes in adjacent, arrow, index and concatenated subscripts
+=================================================
+
+print "$h{\"a\"}{\"b\"}[0]";
+print "$h{a}{\"b\"}[0]";
+print "$r->{\"k\"}";
+print "$a[\"0\"]";
+print "$h{\"a\" . \"b\"}";
+print "$h{\"$k\"}";
+print "$h{ \"k\" }";
+print qq"$h{\"k\"}";
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted)
+            hash_key: (string_double_quoted)
+            index: (integer))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (identifier)
+            hash_key: (string_double_quoted)
+            index: (integer))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (array_access_in_interpolation
+            (scalar_variable)
+            index: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (binary_expression
+              variable: (string_double_quoted)
+              variable: (string_double_quoted)))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted
+              (interpolation
+                (scalar_variable))))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_qq_quoted
+        (start_delimiter)
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted)))
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer))))
+
+=================================================
+Single-quoted and bare keys, and escaped quotes outside a subscript
+=================================================
+
+print "$h{'k'} $h{k}";
+print "$h{\"k\"}\"x\"";
+print "$h {\"k\"}";
+print "$h{\"k\"} {";
+print "$h{\"k\"}\{";
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_single_quoted)))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (identifier))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (scalar_variable)))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer))))
+
+=================================================
+A backslash before a quote is a reference outside double quotes
+=================================================
+
+print qq{$h{\"k"}};
+print qq{$a[\"0"] $h{$k . \"j"}};
+print <<EOT;
+$h{\"k"} $r->[\"0"]
+EOT
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_qq_quoted
+        (start_delimiter)
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (unary_expression
+              (to_reference
+                variable: (string_double_quoted)))))
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_qq_quoted
+        (start_delimiter)
+        (interpolation
+          (array_access_in_interpolation
+            (scalar_variable)
+            index: (unary_expression
+              (to_reference
+                variable: (string_double_quoted)))))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (binary_expression
+              variable: (scalar_variable)
+              variable: (unary_expression
+                (to_reference
+                  variable: (string_double_quoted))))))
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (heredoc_initializer
+        (heredoc_start_identifier))))
+  (heredoc_body_statement
+    (interpolation
+      (hash_access_in_interpolation
+        (scalar_variable)
+        hash_key: (unary_expression
+          (to_reference
+            variable: (string_double_quoted)))))
+    (interpolation
+      (array_access_in_interpolation
+        (scalar_variable)
+        index: (unary_expression
+          (to_reference
+            variable: (string_double_quoted)))))
+    (heredoc_end_identifier))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer))))
+
+=================================================
+Escaped quotes inside a function call in a subscript are unsupported
+:error
+=================================================
+
+print "$h{lc(\"A\")}";
+
+---
+
+=================================================
+Escaped quotes do not end a key in a brace-delimited string
+:error
+=================================================
+
+print qq{$h{\"k\"}};
+
+---
+
+=================================================
+Escaped quotes do not end a key in a heredoc
+:error
+=================================================
+
+print <<EOT;
+$h{\"k\"}
+EOT
+
+---
+
+=================================================
+Number signs, globs, arrays and package separators in an escaped key
+=================================================
+
+print "$h{\"#\"} $h{\"#$n\"} $h{\"*\"} $h{\"@\"}";
+print "$h{\"${p}::$n\"} ${h{\"#\"}}";
+print 1;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted)))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted
+              (interpolation
+                (scalar_variable)))))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted)))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_double_quoted
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted
+              (interpolation
+                (scalar_variable))
+              (interpolation
+                (scalar_variable)))))
+        (interpolation
+          (hash_access_in_interpolation
+            (scalar_variable)
+            hash_key: (string_double_quoted))))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer))))
