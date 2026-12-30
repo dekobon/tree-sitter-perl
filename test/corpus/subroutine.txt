@@ -1,4 +1,34 @@
 =================================================
+Leading semicolons in map blocks keep both calls inside the subroutine
+==================================================
+
+sub f {
+    map {; 1 } @x;
+    map {; 1 } @x;
+}
+sub g {}
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    body: (block
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (block (integer))
+        args: (arguments (array_variable)))
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (block (integer))
+        args: (arguments (array_variable)))))
+  (function_definition
+    name: (identifier)
+    body: (block)))
+
+==================================================
 Subroutine with empty block
 =================================================
 
@@ -493,3 +523,533 @@ method foo($x = q{)}) { 1 }
           (scalar_variable)
           (string_q_quoted (start_delimiter) (end_delimiter))))
       (block (integer)))))
+
+==================================================
+method declaration named like a quote operator with a signature
+==================================================
+
+use feature 'class';
+class C;
+method m($x) { 1 }
+sub after { 2 }
+
+---
+
+(source_file
+  (use_no_feature_statement
+    (string_single_quoted))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (call_expression_with_bareword
+        function_name: (identifier))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable))
+      body: (block
+        (integer))))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+quote operator names touching a signature
+==================================================
+
+func m($x) { 1 }
+method y($x) { 1 }
+func qw($x, $y) { 1 }
+method s($x)
+{ 1 }
+sub after { 2 }
+
+---
+
+(source_file
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable))
+      body: (block
+        (integer))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable))
+      body: (block
+        (integer))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable)
+        (normal_comma)
+        (scalar_variable))
+      body: (block
+        (integer))))
+  (call_expression_with_sub
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (function_definition_without_sub
+      name: (identifier)
+      (function_signature
+        (scalar_variable))
+      body: (block
+        (integer))))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+Escaped closing parentheses inside quote operators do not start declarations
+==================================================
+
+func q($\) {b});
+func qq(a\) {b});
+func m(a\) {b});
+func qr(a\) {b});
+sub after { 2 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments
+      (string_q_quoted (start_delimiter) (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments
+      (string_qq_quoted (start_delimiter) (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments
+      (pattern_matcher_m (start_delimiter) (regex_pattern_content) (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments
+      (regex_pattern_qr (start_delimiter) (regex_pattern_content) (end_delimiter))))
+  (function_definition name: (identifier) body: (block (integer))))
+
+==================================================
+quote operators touching a delimiter stay arguments
+==================================================
+
+func q{abc};
+func m($x);
+func tr(a)(b);
+method qw(a b), { 1 };
+sub after { 2 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (string_q_quoted
+        (start_delimiter)
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (pattern_matcher_m
+        (start_delimiter)
+        (regex_pattern_content
+          (interpolation
+            (scalar_variable)))
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (transliteration_tr_or_y
+        (start_delimiter)
+        (separator_delimiter)
+        (end_delimiter))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (word_list_qw
+        (start_delimiter_qw)
+        (list_item)
+        (list_item)
+        (end_delimiter_qw))
+      (normal_comma)
+      (hash_ref
+        (integer))))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+named sub after an ambiguous declaration
+==================================================
+
+method y($x){ 1 }
+sub after { 2 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    (ERROR
+      (start_delimiter))
+    args: (block
+      (integer)))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+named sub after an expression without a semicolon
+==================================================
+
+foo { 1 }
+sub after { 2 }
+$x = 1
+sub bar;
+bar
+sub # c
+  baz($y) { 3 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (block
+      (integer)))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer)))
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (integer))
+  (function_definition
+    name: (identifier))
+  (call_expression_with_bareword
+    function_name: (identifier))
+  (function_definition
+    (comments)
+    name: (identifier)
+    (function_signature
+      (scalar_variable))
+    body: (block
+      (integer))))
+
+==================================================
+sub that continues an expression
+==================================================
+
+foo { 1 } sub { 2 };
+foo sub => 1;
+foo sub { 2 }, 3;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (block
+      (integer))
+    args: (arguments
+      (anonymous_function
+        body: (block
+          (integer)))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (keywords_in_hash_key)
+      (fat_comma)
+      (integer)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (anonymous_function
+        body: (block
+          (integer)))
+      (normal_comma)
+      (integer))))
+
+==================================================
+named sub after an expression on its line or inside a block
+==================================================
+
+foo { 1 } sub after { 2 }
+sub outer {
+  foo { 1 }
+  sub inner { 2 }
+}
+sub last { 3 }
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (block
+      (integer))
+    (ERROR)
+    args: (arguments
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (block
+          (integer)))))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (block
+          (integer))
+        (ERROR)
+        args: (arguments
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (block
+              (integer)))))))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+named sub after a statement without a semicolon
+==================================================
+
+return 2
+sub a;
+return
+sub b { 3 }
+package Foo
+sub c { 4 }
+package Bar 1.0
+sub d { 5 }
+
+---
+
+(source_file
+  (return_expression
+    (integer))
+  (function_definition
+    name: (identifier))
+  (return_expression)
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer)))
+  (package_statement
+    (package_name
+      (identifier)))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer)))
+  (package_statement
+    (package_name
+      (identifier))
+    version: (version))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer))))
+
+==================================================
+Trailing comma before a named sub is an error
+==================================================
+
+foo 1,
+sub after { 2 }
+1 if $y,
+sub more;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments (integer)))
+  (ERROR)
+  (function_definition name: (identifier) body: (block (integer)))
+  (single_line_statement
+    (integer)
+    (if_simple_statement condition: (arguments (scalar_variable))))
+  (ERROR)
+  (function_definition name: (identifier)))
+
+==================================================
+Fat comma before a named sub is an error but an anonymous sub is a value
+==================================================
+
+print 1 =>
+sub after { 2 }
+print 1 =>
+sub { 2 };
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments (integer)))
+  (ERROR (fat_comma))
+  (function_definition name: (identifier) body: (block (integer)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword function_name: (identifier))
+    args: (arguments
+      (integer) (fat_comma)
+      (anonymous_function body: (block (integer))))))
+
+==================================================
+Commas before a terminator or an anonymous sub stay in the argument list
+==================================================
+
+foo 1, 2,;
+foo(1, 2,);
+foo 1,
+sub { 2 };
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer) (normal_comma)
+      (integer) (normal_comma)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (integer) (normal_comma)
+      (integer) (normal_comma)))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (integer) (normal_comma)
+      (anonymous_function
+        body: (block (integer))))))
+
+==================================================
+Special block still requires a separator but the later modifier preserves its sub
+==================================================
+
+foo { 1 }
+sub BEGIN { 2 }
+$x = 1 if $y
+sub e { 5 }
+
+---
+
+(source_file
+  (single_line_statement
+    (call_expression_with_spaced_args
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (block
+        (integer))
+      (ERROR)
+      args: (arguments
+        (call_expression_with_spaced_args
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (block
+            (integer))
+          args: (arguments
+            (binary_expression
+              variable: (scalar_variable)
+              variable: (integer))))))
+    (if_simple_statement
+      condition: (arguments
+        (scalar_variable))))
+  (function_definition
+    name: (identifier)
+    body: (block (integer))))
+
+==================================================
+Named subs after statement modifiers at file scope
+==================================================
+
+$x = 1 if $y
+sub after { 2 }
+return 0 unless $ok
+sub a;
+1 while $x
+sub b;
+1 until $x
+sub c;
+1 for @xs
+sub d;
+1 foreach @xs
+sub e;
+1 when $x
+sub f;
+
+---
+
+(source_file
+  (single_line_statement
+    (binary_expression
+      variable: (scalar_variable)
+      variable: (integer))
+    (if_simple_statement condition: (arguments (scalar_variable))))
+  (function_definition name: (identifier) body: (block (integer)))
+  (single_line_statement
+    (return_expression (integer))
+    (unless_simple_statement condition: (arguments (scalar_variable))))
+  (function_definition name: (identifier))
+  (single_line_statement
+    (integer)
+    (while_simple_statement condition: (arguments (scalar_variable))))
+  (function_definition name: (identifier))
+  (single_line_statement
+    (integer)
+    (until_simple_statement condition: (arguments (scalar_variable))))
+  (function_definition name: (identifier))
+  (single_line_statement
+    (integer)
+    (for_simple_statement list: (arguments (array_variable))))
+  (function_definition name: (identifier))
+  (single_line_statement
+    (integer)
+    (for_simple_statement list: (arguments (array_variable))))
+  (function_definition name: (identifier))
+  (single_line_statement
+    (integer)
+    (when_simple_statement condition: (arguments (scalar_variable))))
+  (function_definition name: (identifier)))

@@ -13,11 +13,33 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
 - `method` and `func` start a declaration when a name and a block follow them
   at the start of a statement, with a signature or attributes in between. The
   scanner decides from this shape alone, so a call such as
-  `func map { ... } @list;` parses as a declaration of `map`. A block keyword,
-  or a quote operator touching its delimiter, is never the name:
-  `func do { 1 }` and `func q{abc}` are calls, and `method y($v) { ... }` is a
-  syntax error. The [subroutine cases](test/corpus/subroutine.txt) from "method
-  declaration at end of input" on show both sides.
+  `func map { ... } @list;` parses as a declaration of `map`. A block keyword
+  cannot be the name. `func do { 1 }` and `func q{abc}` are calls. When a
+  quote operator touches an opening parenthesis, the scanner looks for a
+  block after the matching `)` to identify a signature, as in
+  `method m($x) { ... }`. An escaped `)` in `func q($\) {b});` or
+  `func qq(a\) {b});` leaves the braces inside the string.
+  `s`, `tr` and `y` take a second part, so `method y($x) { ... }` is a
+  declaration only with a blank before the block; `method y($x){ ... }`
+  is a syntax error. See the [subroutine cases](test/corpus/subroutine.txt)
+  for examples of both forms.
+- Between the statements of a file, `sub` at the start of a line, followed by
+  an unqualified name and `{`, `(`, `:` or `;`, starts a declaration even when
+  the preceding expression, `return` or `package` lacks a semicolon. This
+  includes statements with `if`, `unless`, `while`, `until`, `for`, `foreach`
+  or `when` modifiers. The parser accepts the missing semicolon to preserve
+  the declaration for editors. Perl can still reject the same input.
+  `sub BEGIN` and the other special blocks are excluded. Inside a block the
+  missing semicolon remains an error. The gaps around the name share the
+  lookahead limit below.
+- A comma (`,`) or fat comma (`=>`) immediately before such a declaration is
+  an error. The gap between the separator and `sub` shares the 4,096-character
+  budget with the gaps around the name. Beyond that limit the separator can
+  remain in the list. Trailing commas inside parentheses and before `;` are
+  still valid.
+- A block accepts one leading empty statement, as in `map {; $_ => 1 } @keys`.
+  This keeps recovery from closing the surrounding subroutine at the end of
+  the `map` block.
 - To avoid repeatedly scanning the rest of a file, declaration lookahead
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted

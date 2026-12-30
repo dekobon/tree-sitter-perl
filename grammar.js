@@ -53,6 +53,8 @@ const PRECEDENCE = {
 
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
+const modifierNames = ['if', 'unless', 'while', 'until', 'for', 'when'];
+
 export default grammar({
   name: 'perl',
 
@@ -132,6 +134,12 @@ export default grammar({
     $._interpolated_key_in_quotes,
     // `method` or `func` that starts a named declaration: method foo { ... }
     $._declarator_keyword,
+    // `sub` that starts a line and a named declaration after an expression
+    $._sub_after_expression,
+    // Keep the empty statement in `map {; ... }` distinct from a statement
+    // terminator so recovery cannot insert a block at an ordinary semicolon.
+    $._leading_semicolon,
+    $._before_comma_and_sub,
   ],
   
   extras: $ => [
@@ -146,7 +154,11 @@ export default grammar({
   word: $ => $.identifier,
 
   rules: {
-    source_file: $ => repeat($._statement),
+    source_file: $ => repeat(choice(
+      $._statement,
+      $._statement_before_sub,
+      alias($._file_single_line, $.single_line_statement),
+    )),
 
     _statement: $ => prec(PRECEDENCE.LOWEST, choice(
       $.package_statement,
@@ -166,8 +178,6 @@ export default grammar({
       seq($.return_expression, $.semi_colon),
 
       $._declaration,
-
-      $.single_line_statement,
 
       $._compound_statement,
 
@@ -332,6 +342,54 @@ export default grammar({
       commaSeparated($, $._expression),
       $.semi_colon,
     ),
+
+    // A named sub cannot continue an expression. When the semicolon is
+    // missing, or the expression is a call whose block an ambiguous
+    // declaration left behind, the scanner claims a `sub` that starts a line
+    // and the declaration stays a statement of its own:
+    //   foo { 1 }
+    //   sub bar { 2 }
+    // Only between the statements of a file: inside a block the error is
+    // what closes a block whose braces a syntax error miscounted.
+    _statement_before_sub: $ => seq(
+      choice(
+        commaSeparated($, $._expression),
+        $.return_expression,
+        alias($._package_before_sub, $.package_statement),
+        alias($._single_line_before_sub, $.single_line_statement),
+      ),
+      choice(
+        alias($._function_definition_after_expression, $.function_definition),
+        // End the list before the comma. Expecting a declaration here keeps
+        // recovery from inserting a new expression to consume the comma.
+        seq($._before_comma_and_sub, $.function_definition),
+      ),
+    ),
+
+    // At file scope a modifier can end in either a semicolon or the next
+    // named sub. Inline the condition here: extra reductions during error
+    // recovery can exhaust Tree-sitter's stack versions before it tries a
+    // missing arrow in `1 if $$h{a}{b};`. Keep the block rules unchanged.
+    _single_line_before_sub: $ => fileSingleLine($, '_before_sub'),
+    _file_single_line: $ => fileSingleLine($, '_terminated'),
+    ...fileModifiers('_terminated', true),
+    ...fileModifiers('_before_sub', false),
+
+    _package_before_sub: $ => seq(
+      'package',
+      $.package_name,
+      optional(field('version', choice($.version, alias($.integer, $.version)))),
+    ),
+
+    _function_definition_after_expression: $ => prec.left(seq(
+      alias($._sub_after_expression, 'sub'),
+      field('name', $.identifier),
+      optional($._function_options),
+      choice(
+        $.semi_colon,
+        field('body', $.block),
+      ),
+    )),
 
     use_no_statement: $ => seq(
       choice(
@@ -621,7 +679,8 @@ export default grammar({
 
     block: $ => prec.left(PRECEDENCE.TERM, seq(
       '{',
-      repeat(choice($._statement, $.loop_control_statement)),
+      optional(alias($._leading_semicolon, ';')),
+      repeat(choice($._statement, $.single_line_statement, $.loop_control_statement)),
       '}',
       optional($.semi_colon), // TODO: make semi_colon just appear anywhere
     )),
@@ -1983,6 +2042,23 @@ function with_brackets(rule) {
 
 function with_curly_brackets(rule) {
   return prec.left(PRECEDENCE.TERM, seq('{', rule, '}'));
+}
+
+function fileSingleLine($, suffix) {
+  return prec.left(seq(
+    $._expression_or_return_expression,
+    choice(...modifierNames.map(name => alias($[`_${name}${suffix}`], $[`${name}_simple_statement`]))),
+  ));
+}
+
+function fileModifiers(suffix, terminated) {
+  return Object.fromEntries(modifierNames.map(name => [`_${name}${suffix}`, $ => {
+    const head = prec.left(seq(
+      name === 'for' ? choice('for', 'foreach') : name,
+      field(name === 'for' ? 'list' : 'condition', choice($.parenthesized_argument, $.arguments)),
+    ));
+    return terminated ? prec.left(seq(head, $.semi_colon)) : head;
+  }]));
 }
 
 function getLValueRules($) {

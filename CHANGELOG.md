@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+- Recognize `method m($x) { ... }` and `func qw($x) { ... }` as declarations
+  and preserve the following statement. For `s`, `tr` and `y`, a space or
+  newline before the block distinguishes a declaration such as
+  `method y($x) { ... }` from a call such as `func s(a){b}`. Calls such as
+  `func q{abc}`, `func m($x);`, `func qq(a\) {b});` and `func tr(a)(b);`
+  keep their quote operators
+  ([#37](https://github.com/dekobon/tree-sitter-perl/issues/37)).
+- Preserve a named `sub` as a separate `function_definition` when it starts
+  a new line after a top-level expression, `return`, `package` or statement
+  with a modifier. For example, both `foo { 1 }` and `$x = 1 if $y` can now
+  precede `sub bar { 2 }` without a semicolon. This recovery accepts the
+  missing semicolon. Inside a block or on the same line it remains an error.
+  Anonymous subs, `sub => 1`, qualified names and special blocks are excluded.
+- Report a trailing `,` or `=>` before a named `sub` on the next line.
+  The declaration remains a separate definition. Both separators can still
+  introduce an anonymous `sub` argument.
+- Allow a leading empty statement in a block. Consecutive `map {; ... }`
+  calls no longer cause recovery to close the enclosing subroutine early.
+
 ## [2.0.2]
 
 - Only spaces and tabs may indent a `<<~` heredoc terminator. Form feeds
