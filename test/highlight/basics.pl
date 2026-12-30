@@ -45,3 +45,17 @@ $x foreach @xs;
 method greet($name) { return $name; }
 #      ^ function
 #             ^ variable
+
+method m($x) { 1 }
+#      ^ function
+#         ^ variable
+greet { 1 }
+sub after { 2 }
+# <- keyword
+#   ^ function
+
+$x = 1 if $y
+#      ^ keyword
+sub after_modifier { 3 }
+# <- keyword
+#   ^ function

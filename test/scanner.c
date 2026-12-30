@@ -166,7 +166,34 @@ static void test_declarator_keyword(Scanner *scanner) {
   assert(token(scanner, decl, "method if { 1 }") == -1);
   assert(token(scanner, decl, "func foreach($x) { 1 }") == -1);
   assert(token(scanner, decl, "func q{abc}") == -1);
-  assert(token(scanner, decl, "func qw(a b) {") == -1);
+  assert(token(scanner, decl, "func q {abc}") == decl);
+  // A block cannot follow a quoted string, so parentheses that touch a quote
+  // operator and lead to a block are a signature. `s`, `tr` and `y` take the
+  // braces as their second part unless a blank comes first.
+  assert(token(scanner, decl, "method m($x) { 1 }") == decl);
+  assert(token(scanner, decl, "func m($x) {") == decl);
+  assert(token(scanner, decl, "func qw(a b) {") == decl);
+  assert(token(scanner, decl, "method m($x)# c\n{") == decl);
+  assert(token(scanner, decl, "method y($x) { 1 }") == decl);
+  assert(token(scanner, decl, "method s($x)\n{") == decl);
+  assert(token(scanner, decl, "method tr($x) {") == decl);
+  assert(token(scanner, decl, "method y($x){ 1 }") == -1);
+  assert(token(scanner, decl, "func s(a){b}") == -1);
+  assert(token(scanner, decl, "func tr(a){b}") == -1);
+  assert(token(scanner, decl, "func m($x);") == -1);
+  assert(token(scanner, decl, "func qq(a\\) {b});") == -1);
+  assert(token(scanner, decl, "func q($\\) {b});") == -1);
+  assert(token(scanner, decl, "method q($x = $\\) { 1 }") == decl);
+  assert(token(scanner, decl, "func m(a\\) {b});") == -1);
+  assert(token(scanner, decl, "func qr(a\\) {b});") == -1);
+  assert(token(scanner, decl, "func qq(a\\\\\\) {b});") == -1);
+  assert(token(scanner, decl, "method m($x = $\\) { 1 }") == decl);
+  assert(token(scanner, decl, "method m($x = \\($a)) { 1 }") == decl);
+  assert(token(scanner, decl, "func m($x), { 1 }") == -1);
+  assert(token(scanner, decl, "func tr(a)(b);") == -1);
+  assert(token(scanner, decl, "func m[$x] { 1 }") == -1);
+  assert(token(scanner, decl, "func m:lvalue { 1 }") == -1);
+  assert(token(scanner, decl, "func m{ 1 }") == -1);
   assert(token(scanner, decl, "method(1)") == -1);
   assert(token(scanner, decl, "method") == -1);
   assert(token(scanner, decl, "method foo") == -1);
@@ -225,6 +252,95 @@ static void test_declarator_keyword(Scanner *scanner) {
   assert(scan(scanner, &word.lexer, both) && word.lexer.result_symbol == DECLARATOR_KEYWORD);
   // The token is the keyword alone, however far the lookahead read.
   assert(word.marked == word.end - strlen(" foo {") && word.current == word.end - 1);
+}
+
+static void test_before_comma_and_sub(Scanner *scanner) {
+  const int boundary = BEFORE_COMMA_AND_SUB;
+  const char text[] = ", # comment\n  sub after { 2 }";
+  Input comma = input(text, strlen(text));
+  const bool valid[EXTERNAL_TOKEN_COUNT] = {[BEFORE_COMMA_AND_SUB] = true};
+  assert(scan(scanner, &comma.lexer, valid) && comma.lexer.result_symbol == boundary);
+  assert(comma.marked == (const unsigned char *)text);
+  const char pair[] = "=> # comment\nsub after { 2 }";
+  Input fat = input(pair, strlen(pair));
+  assert(scan(scanner, &fat.lexer, valid) && fat.lexer.result_symbol == boundary);
+  assert(fat.marked == (const unsigned char *)pair);
+  assert(token(scanner, boundary, "=>\nsub { 2 }") == -1);
+  assert(token(scanner, boundary, "=> sub f;") == -1);
+  assert(token(scanner, boundary, "=\nsub f;") == -1);
+  assert(token(scanner, boundary, "==\nsub f;") == -1);
+  assert(token(scanner, boundary, "=~\nsub f;") == -1);
+  assert(token(scanner, boundary, ",\r\nsub f;") == boundary);
+  assert(token(scanner, boundary, ",\nsub f($x) {") == boundary);
+  assert(token(scanner, boundary, ", sub f;") == -1);
+  assert(token(scanner, boundary, ",\nsub { 1 }") == -1);
+  assert(token(scanner, boundary, ",\nsub => 1") == -1);
+  assert(token(scanner, boundary, ",\nsub BEGIN {") == -1);
+  assert(token(scanner, boundary, ",\nsub A::b {") == -1);
+  assert(token(scanner, boundary, ",\nsubmarine f;") == -1);
+  assert(token(scanner, SUB_AFTER_EXPRESSION, text) == -1);
+  char long_gap[SIGNATURE_LOOKAHEAD + 16];
+  long_gap[0] = ',';
+  memset(long_gap + 1, ' ', SIGNATURE_LOOKAHEAD);
+  strcpy(long_gap + 1 + SIGNATURE_LOOKAHEAD, "\nsub f;");
+  assert(token(scanner, boundary, long_gap) == -1);
+}
+
+// `sub` ends the expression before it only where a named declaration starts.
+static void test_sub_after_expression(Scanner *scanner) {
+  const int sub = SUB_AFTER_EXPRESSION;
+  assert(token(scanner, sub, "\nsub after { 2 }") == sub);
+  assert(token(scanner, sub, " # c\n  sub after($x) {") == -1);
+  assert(token(scanner, sub, " \n\t sub after($x) {") == sub);
+  assert(token(scanner, sub, "\nsub after;") == sub);
+  assert(token(scanner, sub, "\nsub after :lvalue {") == sub);
+  assert(token(scanner, sub, "\nsub # c\n after # c\n {") == sub);
+  assert(token(scanner, sub, "\nsub m { 1 }") == sub);
+  // On the line of the expression a named sub is a syntax error.
+  assert(token(scanner, sub, "sub after { 2 }") == -1);
+  assert(token(scanner, sub, " sub after { 2 }") == -1);
+  assert(token(scanner, sub, "\nsub { 1 }") == -1);
+  assert(token(scanner, sub, "\nsub ($x) { 1 }") == -1);
+  assert(token(scanner, sub, "\nsub => 1") == -1);
+  assert(token(scanner, sub, "\nsub after") == -1);
+  assert(token(scanner, sub, "\nsub after, 1") == -1);
+  assert(token(scanner, sub, "\nsub after => 1") == -1);
+  assert(token(scanner, sub, "\nsub Foo::bar {") == -1);
+  assert(token(scanner, sub, "\nsub Foo:: {") == -1);
+  assert(token(scanner, sub, "\nsub 1 {") == -1);
+  assert(token(scanner, sub, "\nsub BEGIN { 1 }") == -1);
+  assert(token(scanner, sub, "\nsub UNITCHECK { 1 }") == -1);
+  assert(token(scanner, sub, "\nsub END { 1 }") == -1);
+  assert(token(scanner, sub, "\nsub ENDS { 1 }") == sub);
+  assert(token(scanner, sub, "\nsub UNITCHECKS { 1 }") == sub);
+  assert(token(scanner, sub, "\nsub $x {") == -1);
+  assert(token(scanner, sub, "\nsubs after {") == -1);
+  assert(token(scanner, sub, "\nmy sub after {") == -1);
+  assert(token(scanner, sub, "\nsub caf\xC3\xA9 {") == -1);
+  assert(token_bytes(scanner, sub, "\nsub after\0{", 12) == -1);
+
+  // The token is `sub` alone and does not displace a quoted `sub`.
+  const bool both[EXTERNAL_TOKEN_COUNT] = {[SUB_AFTER_EXPRESSION] = true, [KEYWORD_BEFORE_COMMA] = true,
+                                           [KEYWORD_IN_SUBSCRIPT] = true};
+  Input word = input("\nsub after {", 12);
+  assert(scan(scanner, &word.lexer, both) && word.lexer.result_symbol == SUB_AFTER_EXPRESSION);
+  assert(word.marked == word.end - strlen(" after {"));
+  Input key = input("\nsub => 1", 9);
+  assert(scan(scanner, &key.lexer, both) && key.lexer.result_symbol == KEYWORD_BEFORE_COMMA);
+  Input subscript = input("\nsub }", 6);
+  assert(scan(scanner, &subscript.lexer, both) && subscript.lexer.result_symbol == KEYWORD_IN_SUBSCRIPT);
+  Input other = input("\nfor => 1", 9);
+  assert(scan(scanner, &other.lexer, both) && other.lexer.result_symbol == KEYWORD_BEFORE_COMMA);
+
+  // The gaps around the name share the bound of a signature.
+  static char text[SIGNATURE_LOOKAHEAD + 32] = "\nsub";
+  memset(text + 4, ' ', SIGNATURE_LOOKAHEAD);
+  memcpy(text + 4 + SIGNATURE_LOOKAHEAD / 2, "after", 5);
+  memcpy(text + 4 + SIGNATURE_LOOKAHEAD + 4, "{", 2);
+  assert(token(scanner, sub, text) == -1);
+  text[4 + SIGNATURE_LOOKAHEAD + 4] = ' ';
+  memcpy(text + 4 + SIGNATURE_LOOKAHEAD - 4, "{", 2);
+  assert(token(scanner, sub, text) == sub);
 }
 
 static void test_embedded_nul_and_eof(void) {
@@ -432,6 +548,15 @@ static void test_qq_nesting(void) {
 
 static void test_quote_contexts(void) {
   Scanner outer = {0}, inner = {0};
+  assert(token(&outer, START_DELIMITER, "(") == START_DELIMITER);
+  const char *escaped[] = {"\\))", "\\()", "\\\\)", NULL};
+  for (unsigned i = 0; escaped[i]; i++) {
+    int symbol;
+    const char *rest = scan_text(&outer, STRING_SINGLE_Q_QUOTED_CONTENT, escaped[i], &symbol);
+    assert(symbol == STRING_SINGLE_Q_QUOTED_CONTENT && !strcmp(rest, ")"));
+  }
+  assert(token(&outer, STRING_SINGLE_Q_QUOTED_CONTENT, ")") == END_DELIMITER);
+
   assert(token(&outer, HEREDOC_START_IDENTIFIER, "EOF") == HEREDOC_START_IDENTIFIER);
   assert(token(&outer, START_DELIMITER, "{") == START_DELIMITER);
   assert(token(&outer, STRING_QQ_QUOTED_CONTENT, "{{") == STRING_QQ_QUOTED_CONTENT);
@@ -501,6 +626,11 @@ int main(void) {
   test_indented_heredoc_whitespace();
   test_embedded_nul_and_eof();
   test_declarator_keyword(&scanner);
+  test_sub_after_expression(&scanner);
+  test_before_comma_and_sub(&scanner);
+  assert(token(&scanner, LEADING_SEMICOLON, " \n; $_ => 1 }") == LEADING_SEMICOLON);
+  assert(token(&scanner, LEADING_SEMICOLON, " $_ => 1 }") == -1);
+  assert(token(&scanner, SUB_AFTER_EXPRESSION, ";") == -1);
   char state[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   assert(token(&scanner, START_DELIMITER_SEARCH_REPLACE, "/") == START_DELIMITER_SEARCH_REPLACE);
   unsigned length = serialize(&scanner, state);

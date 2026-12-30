@@ -127,6 +127,132 @@ fn edit_method_and_func_declarations() {
     check_replacement("method foo(#) {\n1);\n", "#) {", "#");
     check_replacement("method foo(q!) {!);", ") {", "text");
     check_replacement("method foo($x = q{)}) { 1 }", "q{)}", "qq{(}");
+    // A quote operator is the name when a signature touches it.
+    check_replacement("method m($x) { 1 }\nsub after { 2 }\n", "m(", "m (");
+    check_replacement("method m ($x) { 1 }\nsub after { 2 }\n", "m (", "m(");
+    check_replacement("method m($x) { 1 }\nsub after { 2 }\n", ") { 1 }", ");");
+    check_replacement("method m($x);\nsub after { 2 }\n", ");", ") { 1 }");
+    check_replacement("method y($x) { 1 }\nsub after { 2 }\n", "y", "yy");
+    check_replacement("method yy($x) { 1 }\nsub after { 2 }\n", "yy", "y");
+    for op in ["q", "qq", "m", "qr"] {
+        let call = format!("func {op}(a\\) {{b}});\nsub after {{ 2 }}");
+        let declaration = format!("func {op}($x) {{ 1 }};\nsub after {{ 2 }}");
+        check_replacement(&call, r"a\) {b})", "$x) { 1 }");
+        check_replacement(&declaration, "$x) { 1 }", r"a\) {b})");
+    }
+    check_replacement(r"method m($x = $\) { 1 }", r"$\", "$y");
+    check_replacement(r"func q($\) {b});", r"$\) {b})", r"$x = $\) { 1 }");
+    check_replacement(r"func q($x = $\) { 1 };", r"$x = $\) { 1 }", r"$\) {b})");
+    check_replacement("func q{abc};\nsub after { 2 }\n", "q{abc}", "q($x) { 1 }");
+    check_replacement(
+        "func q($x) { 1 };\nsub after { 2 }\n",
+        "q($x) { 1 }",
+        "q{abc}",
+    );
+    // `sub` ends an expression only before a name and a declaration.
+    check_replacement("foo { 1 }\nsub after { 2 }\n", "after ", "");
+    check_replacement("foo { 1 }\nsub { 2 }\n", "sub ", "sub after ");
+    check_replacement("foo { 1 } \nsub after { 2 }\n", "} ", "};");
+    check_replacement("foo 1;\nsub after { 2 }\n", ";", "");
+    check_any_replacement("return 1\nsub after { 2 }\n", "after", "BEGIN");
+    check_replacement("package Foo\nsub after { 2 }\n", "Foo", "Foo;");
+    // The token needs the newline before it, and a file around it.
+    check_any_replacement("foo { 1 }\nsub after { 2 }\n", "\n", " ");
+    check_any_replacement("foo { 1 } sub after { 2 }\n", " sub", "\nsub");
+    check_any_replacement("foo { 1 }\n\n  sub after { 2 }\n", "\n\n  ", " # c\n");
+    check_any_replacement("foo { 1 }\nsub after { 2 }\n", "foo", "{\nfoo");
+    check_any_replacement("{\nfoo { 1 }\nsub after { 2 }\n}\n", "{\n", "");
+    check_edit("$x = 1\nsub after { 2 }\n", "after");
+}
+
+#[test]
+fn edit_modifier_before_named_sub() {
+    for modifier in ["if", "unless", "while", "until", "for", "foreach", "when"] {
+        let source = format!("$x = 1 {modifier} $y;\nsub after {{ 2 }}\n");
+        check_replacement(&source, ";", "");
+        check_replacement(&source.replace(';', ""), "$y", "$y;");
+    }
+    check_any_replacement("1 if $x\nsub after { 2 }", "\n", " ");
+    check_any_replacement("sub f { 1 if $x;\nsub after { 2 } }", ";", "");
+}
+
+#[test]
+fn edit_comma_before_named_sub() {
+    let source = "foo 1,\nsub after { 2 }";
+    check_any_replacement(source, ",", "");
+    check_any_replacement(source, ",", ";");
+    check_any_replacement(source, "after ", "");
+    check_any_replacement(source, "\n", " # comment\n");
+    check_any_replacement("foo 1;\nsub after { 2 }", ";", ",");
+    check_any_replacement("foo 1\nsub after { 2 }", "1", "1,");
+    check_any_replacement("foo 1,\nsub { 2 }", "sub ", "sub after ");
+    check_any_replacement(source, ",", " =>");
+    check_any_replacement("print 1 =>\nsub after { 2 }", "after ", "");
+    check_any_replacement("print 1 =>\nsub { 2 }", "sub ", "sub after ");
+
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (prefix, separator) in [
+        ("1", ","),
+        ("foo 1", ","),
+        ("foo 1, 2", ","),
+        ("return 1", ","),
+        ("1 if $x", ","),
+        ("print 1 ", "=>"),
+        ("foo key ", "=>"),
+    ] {
+        let source = format!("{prefix}{separator}\nsub after {{ 2 }}");
+        let tree = parser.parse(&source, None).unwrap();
+        let root = tree.root_node();
+        let error = root.named_child(1).unwrap();
+        assert!(error.is_error(), "{}", root.to_sexp());
+        assert_eq!(
+            error.byte_range(),
+            prefix.len()..prefix.len() + separator.len()
+        );
+        let sub = root.named_child(2).unwrap();
+        assert_eq!(sub.kind(), "function_definition");
+        assert_eq!(&source[sub.byte_range()], "sub after { 2 }");
+    }
+}
+
+#[test]
+fn modifier_recovery_keeps_both_hash_keys() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for source in ["1 if $$h{a}{b};", "1 unless $$h{a}{b};"] {
+        let tree = parser.parse(source, None).unwrap();
+        let line = tree.root_node().named_child(0).unwrap();
+        let modifier = line.named_child(1).unwrap();
+        let condition = modifier.child_by_field_name("condition").unwrap();
+        assert_eq!(&source[condition.byte_range()], "$$h{a}{b}");
+    }
+}
+
+#[test]
+fn edit_leading_semicolon_in_map_block() {
+    check_replacement("sub f { map {; 1 } @x; map {; 1 } @x; }", "{;", "{");
+    check_replacement("sub f { map { 1 } @x; map {; 1 } @x; }", "{ 1", "{; 1");
+}
+
+#[test]
+fn recovery_after_braced_dereference_keeps_the_next_sub() {
+    // The braced dereference can fail to parse. Its semicolon must not
+    // cause recovery to take the next declaration into the first block.
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let source = "sub f { eval { @{scalar $x} }; 1; }\nsub g {}";
+    let tree = parser.parse(source, None).unwrap();
+    let next = tree.root_node().named_child(1).unwrap();
+    assert_eq!(next.kind(), "function_definition");
+    assert_eq!(&source[next.byte_range()], "sub g {}");
+    assert!(!next.has_error());
 }
 
 #[test]
@@ -458,6 +584,35 @@ fn check_single_line_edit(source: &str, offset: usize, removed: usize, inserted:
     let incremental = parser.parse(&edited, Some(&old)).unwrap();
     let fresh = parser.parse(&edited, None).unwrap();
     assert!(!fresh.root_node().has_error());
+    compare(incremental.root_node(), fresh.root_node());
+}
+
+/// Replace text that may span lines, in sources that may hold syntax errors.
+fn check_any_replacement(source: &str, old: &str, new: &str) {
+    fn point(text: &str) -> Point {
+        Point::new(
+            text.matches('\n').count(),
+            text.rsplit('\n').next().unwrap().len(),
+        )
+    }
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let offset = source.find(old).unwrap();
+    let mut edited = source.to_owned();
+    edited.replace_range(offset..offset + old.len(), new);
+    let mut tree = parser.parse(source, None).unwrap();
+    tree.edit(&InputEdit {
+        start_byte: offset,
+        old_end_byte: offset + old.len(),
+        new_end_byte: offset + new.len(),
+        start_position: point(&source[..offset]),
+        old_end_position: point(&source[..offset + old.len()]),
+        new_end_position: point(&edited[..offset + new.len()]),
+    });
+    let incremental = parser.parse(&edited, Some(&tree)).unwrap();
+    let fresh = parser.parse(&edited, None).unwrap();
     compare(incremental.root_node(), fresh.root_node());
 }
 

@@ -47,6 +47,9 @@ enum TokenType {
   INTERPOLATED_INDEX_IN_QUOTES,
   INTERPOLATED_KEY_IN_QUOTES,
   DECLARATOR_KEYWORD,
+  SUB_AFTER_EXPRESSION,
+  LEADING_SEMICOLON,
+  BEFORE_COMMA_AND_SUB,
   EXTERNAL_TOKEN_COUNT,
 };
 
@@ -243,9 +246,16 @@ static bool parse_delimited_and_interpolated_content(Scanner *scanner, TSLexer *
     if (can_interpolate && lexer->lookahead == '$') {
       return handle_interpolation(scanner, lexer, token_type);
     }
-    // escape sequences, only basic support as of now
-    if (can_escape && lexer->lookahead == '\\') {
-      return handle_escape_sequence(lexer, token_type);
+    if (lexer->lookahead == '\\') {
+      if (can_escape) return handle_escape_sequence(lexer, token_type);
+      // q(...) has no interpolated escapes, but an escaped delimiter is
+      // literal at the outer level just as it is inside a nested pair.
+      advance(lexer);
+      if (lexer->lookahead == end || lexer->lookahead == scanner->start_delimiter_char || lexer->lookahead == '\\')
+        advance(lexer);
+      lexer->result_symbol = token_type;
+      lexer->mark_end(lexer);
+      return true;
     }
 
     if (lexer->eof(lexer)) {
@@ -593,7 +603,7 @@ enum { SIGNATURE_LOOKAHEAD = 4096 };
 
 // Skip blanks and comments while looking ahead, without crossing into a
 // pending heredoc body. False when the budget runs out first.
-static bool look_past_gap(const Scanner *scanner, TSLexer *lexer, unsigned *budget) {
+static bool look_past_gap_with_newline(const Scanner *scanner, TSLexer *lexer, unsigned *budget, bool *newline) {
   for (bool comment = false;; advance(lexer)) {
     const int32_t c = lexer->lookahead;
     if (comment && (c == '\n' || lexer->eof(lexer))) comment = false;
@@ -602,8 +612,13 @@ static bool look_past_gap(const Scanner *scanner, TSLexer *lexer, unsigned *budg
       else if (!is_extra_space(c) || (scanner->pending_size && c == '\n')) return true;
     }
     if (*budget == 0) return false;
+    if (newline && c == '\n') *newline = true;
     (*budget)--;
   }
+}
+
+static bool look_past_gap(const Scanner *scanner, TSLexer *lexer, unsigned *budget) {
+  return look_past_gap_with_newline(scanner, lexer, budget, NULL);
 }
 
 // `method` and `func` are ordinary sub names unless a named declaration
@@ -614,7 +629,10 @@ static bool look_past_gap(const Scanner *scanner, TSLexer *lexer, unsigned *budg
 //
 // A word that takes a block itself is an argument rather than a name, as in
 // `func sub { 1 }`, and so is a quote operator touching its delimiter, as in
-// `func q{abc}`. `method m { 1 }` still declares `m`.
+// `func q{abc}`. `method m { 1 }` still declares `m`, and so does
+// `method m($x) { 1 }`: a quoted string cannot be followed by a block. Only
+// `s`, `tr` and `y` take a second part, so `func s(a){b}` stays a call unless
+// a blank separates the parentheses from the block.
 static bool is_block_keyword(const char *word, size_t len) {
   static const char *const WORDS[] = {"sub", "do", "eval", "if", "unless", "while", "until", "for", "foreach"};
   for (size_t i = 0; i < sizeof(WORDS) / sizeof(WORDS[0]); i++) {
@@ -707,15 +725,36 @@ static bool scan_declarator_keyword(const Scanner *scanner, TSLexer *lexer) {
     len++;
     advance(lexer);
   }
+  bool quote_name = false;
+  bool two_part = false;
   if (len <= sizeof(name)) {
     if (is_block_keyword(name, len)) return false;
-    if (is_quote_operator(name, len) && !is_extra_space(lexer->lookahead)) return false;
+    if (is_quote_operator(name, len) && !is_extra_space(lexer->lookahead)) {
+      // Only a signature can touch the name. `func q{abc}` is a string.
+      if (lexer->lookahead != '(') return false;
+      quote_name = true;
+      two_part = name[0] == 's' || name[0] == 't' || name[0] == 'y';
+    }
   }
   if (!look_past_gap(scanner, lexer, &state.budget)) return false;
   if (lexer->lookahead == '(') {
+    bool in_default = false;
     do {
+      // In `func q($\) {b})` the brace is still inside the quote. In a
+      // signature default such as `m($x = $\)` the backslash belongs to `$\`.
+      if (state.depth == 1 && lexer->lookahead == '=') in_default = true;
+      if (state.depth == 1 && lexer->lookahead == ',') in_default = false;
+      if (quote_name && lexer->lookahead == '\\' && !(in_default && state.previous == '$')) {
+        if (!take_character(scanner, lexer, &state)) return false;
+        if (lexer->lookahead == '\\' || lexer->lookahead == ')') {
+          if (!take_character(scanner, lexer, &state)) return false;
+        }
+        continue;
+      }
       if (!look_ahead(scanner, lexer, &state)) return false;
     } while (state.depth);
+    // `func s(a){b}` substitutes; `method y($x) { 1 }` declares `y`.
+    if (two_part && lexer->lookahead == '{') return false;
     if (!look_past_gap(scanner, lexer, &state.budget)) return false;
   }
   if (lexer->lookahead == ':') {
@@ -735,6 +774,59 @@ static bool scan_declarator_keyword(const Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
+// `sub` and the gap after it have been read at the start of a line, where an
+// expression could end. A name and then `{`, `(`, `:` or `;` make it a
+// declaration, which no expression can hold, so the statement before it ends
+// without a semicolon. `sub {`, `sub => 1` and `sub ($x) {` stay with the
+// expression, and so does `sub name` on the line of the expression.
+static bool named_sub_follows(const Scanner *scanner, TSLexer *lexer, unsigned *budget) {
+  if (!is_ascii_word(lexer->lookahead) || is_ascii_digit(lexer->lookahead)) return false;
+  char name[10];
+  size_t len = 0;
+  while (is_ascii_word(lexer->lookahead)) {
+    if (len < sizeof(name)) name[len] = (char)lexer->lookahead;
+    len++;
+    advance(lexer);
+  }
+  // `sub BEGIN { ... }` is a special block, which needs its semicolon.
+  static const char *const BLOCKS[] = {"BEGIN", "UNITCHECK", "CHECK", "INIT", "END"};
+  for (size_t i = 0; i < sizeof(BLOCKS) / sizeof(BLOCKS[0]); i++) {
+    if (strlen(BLOCKS[i]) == len && memcmp(name, BLOCKS[i], len) == 0) return false;
+  }
+  if (!look_past_gap(scanner, lexer, budget)) return false;
+  const int32_t c = lexer->lookahead;
+  if (c == ':') {
+    // The grammar has no qualified names: `sub Foo::bar {` is left alone.
+    advance(lexer);
+    if (lexer->lookahead == ':') return false;
+  } else if (c != '{' && c != '(' && c != ';') {
+    return false;
+  }
+  return true;
+}
+
+// Leave `,` or `=>` for error recovery. Waiting until `sub` would let the
+// argument list consume the comma as an optional trailing separator.
+static bool scan_before_comma_and_sub(const Scanner *scanner, TSLexer *lexer) {
+  lexer->mark_end(lexer);
+  if (lexer->lookahead == '=') {
+    advance(lexer);
+    if (lexer->lookahead != '>') return false;
+  }
+  advance(lexer);
+  unsigned budget = SIGNATURE_LOOKAHEAD;
+  bool newline = false;
+  if (!look_past_gap_with_newline(scanner, lexer, &budget, &newline) || !newline) return false;
+  for (const char *p = "sub"; *p; p++) {
+    if (lexer->lookahead != *p) return false;
+    advance(lexer);
+  }
+  if (is_identifier(lexer) || !look_past_gap(scanner, lexer, &budget) ||
+      !named_sub_follows(scanner, lexer, &budget)) return false;
+  lexer->result_symbol = BEFORE_COMMA_AND_SUB;
+  return true;
+}
+
 // Perl quotes a word before `=>` and a word alone in a hash subscript, and
 // keeps a leading dash: `and => 1`, `-foo => 1`, `$h{-foo}`. The grammar
 // cannot tell these from the operators `and`, `not` and `-X`, so look ahead
@@ -743,10 +835,12 @@ static bool scan_declarator_keyword(const Scanner *scanner, TSLexer *lexer) {
 //
 // A single file test letter such as `-x` is quoted only when the ending is on
 // the same line; after a newline or a comment Perl reads a file test.
-static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const bool *valid_symbols,
+                                 bool line_start) {
   const bool before_comma = valid_symbols[DASH_BAREWORD_BEFORE_COMMA];
   const bool in_subscript = valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT];
   const bool dash = lexer->lookahead == '-';
+  bool sub_word = false;
   if (dash) {
     if (!before_comma && !in_subscript) return false;
     advance(lexer);
@@ -767,7 +861,8 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     }
   } else {
     const bool declarator = valid_symbols[DECLARATOR_KEYWORD];
-    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator) return false;
+    const bool sub = line_start && valid_symbols[SUB_AFTER_EXPRESSION];
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator && !sub) return false;
     char word[16];
     size_t len = 0;
     while (is_identifier(lexer)) {
@@ -778,6 +873,7 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     if (declarator && ((len == 6 && memcmp(word, "method", 6) == 0) || (len == 4 && memcmp(word, "func", 4) == 0))) {
       return scan_declarator_keyword(scanner, lexer);
     }
+    sub_word = sub && len == 3 && memcmp(word, "sub", 3) == 0;
     if (!is_autoquoted_keyword(word, len)) return false;
   }
   lexer->mark_end(lexer);
@@ -787,6 +883,14 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
   } else if (!look_past_gap(scanner, lexer, &budget)) {
     return false;
+  }
+
+  // The name of a declaration and the `=>` or `}` of a quoted word both come
+  // after the gap, and neither can stand for the other.
+  if (sub_word && is_ascii_word(lexer->lookahead)) {
+    if (!named_sub_follows(scanner, lexer, &budget)) return false;
+    lexer->result_symbol = SUB_AFTER_EXPRESSION;
+    return true;
   }
 
   if (lexer->lookahead == '}') {
@@ -1275,14 +1379,26 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   }
   if (valid_symbols[TRAILING_DOT_FLOAT] || valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[KEYWORD_IN_SUBSCRIPT] ||
       valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT] ||
-      valid_symbols[DECLARATOR_KEYWORD]) {
+      valid_symbols[DECLARATOR_KEYWORD] || valid_symbols[SUB_AFTER_EXPRESSION] ||
+      valid_symbols[LEADING_SEMICOLON] || valid_symbols[BEFORE_COMMA_AND_SUB]) {
     // Skip what the grammar skips, whatever the locale calls a space. Do not
     // cross the start of a pending heredoc body during lookahead.
-    while (is_extra_space(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) skip(lexer);
+    bool line_start = false;
+    while (is_extra_space(lexer->lookahead) && !(scanner->pending_size && lexer->lookahead == '\n')) {
+      if (lexer->lookahead == '\n') line_start = true;
+      skip(lexer);
+    }
+    if (valid_symbols[BEFORE_COMMA_AND_SUB] && (lexer->lookahead == ',' || lexer->lookahead == '='))
+      return scan_before_comma_and_sub(scanner, lexer);
+    if (valid_symbols[LEADING_SEMICOLON] && lexer->lookahead == ';') {
+      advance(lexer);
+      lexer->result_symbol = LEADING_SEMICOLON;
+      return true;
+    }
     if (valid_symbols[TRAILING_DOT_FLOAT] && is_ascii_digit(lexer->lookahead)) return scan_trailing_dot_float(lexer);
     if (lexer->lookahead == '-' || lexer->lookahead == '_' ||
         (lexer->lookahead >= 'a' && lexer->lookahead <= 'z')) {
-      return scan_autoquoted_word(scanner, lexer, valid_symbols);
+      return scan_autoquoted_word(scanner, lexer, valid_symbols, line_start);
     }
   }
 
