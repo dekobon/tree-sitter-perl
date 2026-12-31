@@ -166,6 +166,200 @@ fn edit_method_and_func_declarations() {
 }
 
 #[test]
+fn edit_switch_statements() {
+    // `given` and `when` start a statement or a call, and the block after
+    // the `)` decides which.
+    check_replacement("when (1) { 1 }\n", " { 1 }", ";");
+    check_replacement("when (1);\n", ";", " { 1 }");
+    check_replacement("given ($x) { 1 }\n", " { 1 }", ";");
+    check_replacement("given ($x);\n", ";", " { 1 }");
+    check_replacement("default { 1 }\n", "default", "defaults");
+    check_replacement("defaults { 1 }\n", "defaults", "default");
+    check_any_replacement("default { 1 }\n", " {", "({ a => 1 });\n{");
+    check_replacement("print 1 when ($x);\n", "print 1 ", "");
+    check_replacement("when ($x);\n", "when", "print 1 when");
+    // A pattern, a string and a comment in the condition are part of it.
+    check_replacement("when (/a/) { 1 }\n", "a", r"\)");
+    check_replacement("when (/\\)/) { 1 }\n", r"\)", "don't");
+    check_replacement("when (\"a\") { 1 }\n", "a", ")");
+    check_replacement("when ($y =~ s/a//) { 1 }\n", "a", r"\(");
+    check_replacement("when (split /,/, $y) { 1 }\n", "split", "splits");
+    check_replacement("when ($( == 0) { 1 }\n", "$(", "$x");
+    check_any_replacement(
+        "when(split /,/, $x);\nif ($y =~ /a/) { 1 }\n",
+        "split",
+        "foo",
+    );
+    check_any_replacement("when (/a/) { 1 }\n", "a", "a\nb");
+    check_replacement("when ($a / 2) { 1 }\n", "$a / 2", "$a =~ /) /");
+    check_any_replacement("when ($a / 2) { 1 }\n", "$a ", "");
+    check_replacement("given ($x) # c\n{ 1 }\n", "# c", "# c {");
+    // The parser matches the parentheses, whatever stands between them.
+    check_any_replacement("when (SIZE() / 2 > $x) { 1 }\n", "()", "");
+    check_any_replacement("when (SIZE / 2 > $x) { 1 }\n", "SIZE", "SIZE()");
+    check_any_replacement("when (shift // 0) { 1 }\n", "//", "/");
+    check_any_replacement("when ($o->s (1) ) { 1 }\n", "->", "-> ");
+    check_any_replacement("when ($o->s (1) ) { 1 }\n", "$o->", "");
+    check_any_replacement("when (re=>qr/a/) { 1 }\n", "a", r"\(");
+    check_any_replacement("when ($y&&m/a/) { 1 }\n", "&&m", "&m");
+    check_any_replacement("when (/\\)/) { 1 }\n", r"\)", r"\);");
+    check_any_replacement("when (/\\);/) { 1 }\n", ";", "");
+    check_any_replacement(
+        "when($o-> s (1) ) ; if (foo($x) and bar($y)) { 1 }\n",
+        "-> ",
+        "",
+    );
+    check_any_replacement("when(a=>q<) {>);\nif ($y) { 1 }\n", "=>q", "=>$q");
+    let source = "given ($x) {\n    when (1) { 1 }\n    default { 2 }\n}\n";
+    check_replacement(source, "(1)", "(12)");
+    check_edit(source, "given ($x");
+    check_any_replacement(source, "(1)", "(1");
+    check_any_replacement(source, "(1)", "1");
+    check_any_replacement(source, "when (1) {", "when (1)\n# c\n{");
+    check_any_replacement(source, "when (1) {", "when (1);\n{");
+    check_any_replacement(source, "default {", "default => {");
+    check_any_replacement(source, "default {", "default\n\n{");
+    check_any_replacement(source, "given ($x) {", "given ($x);\n{");
+    check_any_replacement(source, "given", "givens");
+    check_any_replacement(source, "    when", "    print 1 when");
+    check_any_replacement(source, "\n    when (1) { 1 }", "");
+}
+
+#[test]
+fn switch_words_without_a_block_read_as_other_names() {
+    // No block follows the `)`, so each `given` and `when` names a call. The
+    // tree is that of the same text under another name: where the arguments
+    // read two ways, where they do not parse, and in the body of a heredoc.
+    // The same nodes answer for the fields of a call, which a hidden
+    // `switch_word` would pass on to the node around it.
+    fn compare_fields(actual: tree_sitter::Node, expected: tree_sitter::Node) {
+        for field in ["function_name", "args"] {
+            let named = |node: tree_sitter::Node| {
+                let child = node.child_by_field_name(field);
+                child.map(|child| child.range())
+            };
+            assert_eq!(named(actual), named(expected), "{}", actual.kind());
+        }
+        for i in 0..actual.child_count() {
+            compare_fields(actual.child(i).unwrap(), expected.child(i).unwrap());
+        }
+    }
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for source in [
+        "when($x * SIZE - 1, 2);\n",
+        "when($x * SIZE - 1, -$y);\n",
+        "given($x * SIZE - 1, 2) or die;\n",
+        "when($::debug);\nprint \"next\\n\";\nif ($x) { print 1 }\n",
+        "when($::debug) or return { ok => 0 };\nprint 1;\n",
+        "given($::s) foreach (@l);\nprint \"next\\n\";\nunless (bar $x, $y) { print 1 }\n",
+        "when(*$fh, 1);\nprint \"a\";\nsub later { 1 }\n",
+        "print <<A;\nwhen ($x) { 1 }\nwhen ($y) { 2 }\nA\nprint 1;\n",
+        "my $ok = eval <<'A';\ngiven ($x) {\n    when (1) { print 1; }\n}\nA\n",
+    ] {
+        let other = source.replace("when", "whom").replace("given", "gives");
+        assert_ne!(source, other);
+        let tree = parser.parse(source, None).unwrap();
+        let expected = parser.parse(&other, None).unwrap();
+        compare(tree.root_node(), expected.root_node());
+        compare_fields(tree.root_node(), expected.root_node());
+    }
+}
+
+#[test]
+fn switch_words_read_unlike_other_names() {
+    // SPECIFICATION.md names the places where `given` or `when` before a
+    // list is not read as a call under another name is.
+    fn parse(source: &str) -> tree_sitter::Tree {
+        let mut parser = Parser::new();
+        parser
+            .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+            .unwrap();
+        parser.parse(source, None).unwrap()
+    }
+    fn errors(node: tree_sitter::Node, ranges: &mut Vec<(usize, usize)>) {
+        if node.kind() == "ERROR" {
+            ranges.push((node.start_byte(), node.end_byte()));
+        }
+        for i in 0..node.child_count() {
+            errors(node.child(i).unwrap(), ranges);
+        }
+    }
+    fn error_ranges(source: &str) -> Vec<(usize, usize)> {
+        let mut ranges = Vec::new();
+        errors(parse(source).root_node(), &mut ranges);
+        ranges
+    }
+
+    // Braces after the list are the block of a statement, not a subscript.
+    let tree = parse("when (1) {a}->[0];\n");
+    assert_eq!(tree.root_node().child(0).unwrap().kind(), "when_statement");
+    assert_eq!(error_ranges("when (1) {a}->[0];\n"), [(12, 14)]);
+    assert_eq!(error_ranges("whom (1) {a}->[0];\n"), []);
+
+    // Arguments that read two ways are two arguments, and one argument
+    // where a comment stands between the `)` and the rest of the statement.
+    for (source, separated) in [
+        ("when($x * SIZE - 1, 2)\n  or die;\n", true),
+        ("when($x * SIZE - 1, 2) # c\n  or die;\n", false),
+    ] {
+        let tree = parse(source);
+        assert!(!tree.root_node().has_error(), "{}", source);
+        let call = tree.root_node().child(0).unwrap().child(0).unwrap();
+        let list = call.child_by_field_name("args").unwrap();
+        let mut kinds = (0..list.child_count()).map(|i| list.child(i).unwrap().kind());
+        assert_eq!(
+            kinds.any(|kind| kind == "normal_comma"),
+            separated,
+            "{}",
+            source
+        );
+    }
+
+    // A list that is not closed is recovered as it is after `while`, a word
+    // of the length of `given`, and not as in a call under another name.
+    for rest in [" (1;\nprint 2;\n", "($x, 2\nprint 2;\nprint 3;\n"] {
+        let ranges = error_ranges(&format!("given{rest}"));
+        assert_eq!(ranges, error_ranges(&format!("while{rest}")), "{}", rest);
+        assert_ne!(ranges, error_ranges(&format!("gives{rest}")), "{}", rest);
+        assert_eq!(ranges[0].0, 0, "{}", rest);
+    }
+
+    // The list is closed, and neither a block nor the rest of a call
+    // follows it. The error covers the word and the list, and the next
+    // statement stays out of it.
+    for source in ["given ($x)\nprint 2;\n", "when ($x))\nprint 2;\n"] {
+        let ranges = error_ranges(source);
+        assert_eq!(ranges.len(), 1, "{}", source);
+        assert_eq!(ranges[0].0, 0, "{}", source);
+        assert!(ranges[0].1 <= source.find('\n').unwrap(), "{}", source);
+    }
+}
+
+#[test]
+fn edit_sequences_around_switch_words() {
+    // Parts of an old tree come back when edits are undone. Both readings of
+    // `given (` and `when (` must reuse the same parts, or arguments that
+    // read two ways come out differently from a fresh parse. The first five
+    // sequences guard what makes that hold: `_switch_list_end` after the
+    // list in both readings, and `switch_word` in no other kind of call.
+    let call = "given($x * SIZE - 1, 2);\n";
+    check_edit_sequence(call, &[(2, 0, "z"), (8, 9, "TV"), (15, 0, "")]);
+    check_edit_sequence(call, &[(24, 0, "|"), (7, 0, ""), (6, 1, ">"), (21, 1, "")]);
+    check_edit_sequence(call, &[(19, 0, "}"), (23, 0, "")]);
+    check_edit_sequence(call, &[(22, 0, ","), (8, 9, "@")]);
+    check_edit_sequence(call, &[(21, 1, ""), (14, 1, "}")]);
+    // The word becomes another keyword, and the same edits on a statement.
+    check_edit_sequence(call, &[(0, 5, "if"), (17, 0, "")]);
+    let statement = "when ($x * SIZE - 1, 2) { 1 }\n";
+    check_edit_sequence(statement, &[(2, 0, "z"), (8, 9, "TV"), (15, 0, "")]);
+    check_edit_sequence(statement, &[(0, 4, "unless"), (20, 0, "")]);
+    check_edit_sequence(statement, &[(23, 6, ";"), (19, 0, "")]);
+}
+
+#[test]
 fn edit_modifier_before_named_sub() {
     for modifier in ["if", "unless", "while", "until", "for", "foreach", "when"] {
         let source = format!("$x = 1 {modifier} $y;\nsub after {{ 2 }}\n");
@@ -614,6 +808,62 @@ fn check_any_replacement(source: &str, old: &str, new: &str) {
     let incremental = parser.parse(&edited, Some(&tree)).unwrap();
     let fresh = parser.parse(&edited, None).unwrap();
     compare(incremental.root_node(), fresh.root_node());
+}
+
+/// Make the edits in order without parsing in between, parse, undo them in
+/// reverse order and parse again. Each tree must match a fresh parse.
+fn check_edit_sequence(source: &str, edits: &[(usize, usize, &str)]) {
+    fn point(text: &str, offset: usize) -> Point {
+        let before = &text[..offset];
+        Point::new(
+            before.matches('\n').count(),
+            before.rsplit('\n').next().unwrap().len(),
+        )
+    }
+    fn replace(
+        tree: &mut tree_sitter::Tree,
+        text: &mut String,
+        start: usize,
+        removed: usize,
+        inserted: &str,
+    ) {
+        let old_end = point(text, start + removed);
+        let start_position = point(text, start);
+        text.replace_range(start..start + removed, inserted);
+        tree.edit(&InputEdit {
+            start_byte: start,
+            old_end_byte: start + removed,
+            new_end_byte: start + inserted.len(),
+            start_position,
+            old_end_position: old_end,
+            new_end_position: point(text, start + inserted.len()),
+        });
+    }
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    let mut tree = parser.parse(source, None).unwrap();
+    let mut text = source.to_owned();
+    let mut undo = Vec::new();
+    for &(start, removed, inserted) in edits {
+        undo.push((
+            start,
+            inserted.len(),
+            text[start..start + removed].to_owned(),
+        ));
+        replace(&mut tree, &mut text, start, removed, inserted);
+    }
+    let mut edited = parser.parse(&text, Some(&tree)).unwrap();
+    let fresh = parser.parse(&text, None).unwrap();
+    compare(edited.root_node(), fresh.root_node());
+    while let Some((start, removed, inserted)) = undo.pop() {
+        replace(&mut edited, &mut text, start, removed, &inserted);
+    }
+    assert_eq!(text, source);
+    let restored = parser.parse(&text, Some(&edited)).unwrap();
+    let fresh = parser.parse(&text, None).unwrap();
+    compare(restored.root_node(), fresh.root_node());
 }
 
 fn compare(actual: tree_sitter::Node, expected: tree_sitter::Node) {

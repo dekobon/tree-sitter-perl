@@ -2919,6 +2919,10 @@
           "named": true
         },
         {
+          "type": "default_statement",
+          "named": true
+        },
+        {
           "type": "ellipsis_statement",
           "named": true
         },
@@ -2948,6 +2952,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "given_statement",
           "named": true
         },
         {
@@ -3184,6 +3192,10 @@
         },
         {
           "type": "version",
+          "named": true
+        },
+        {
+          "type": "when_statement",
           "named": true
         },
         {
@@ -3432,6 +3444,22 @@
   },
   {
     "type": "continue",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "default_statement",
     "named": true,
     "fields": {
       "body": {
@@ -4954,6 +4982,32 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "given_statement",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -8684,6 +8738,10 @@
           "named": true
         },
         {
+          "type": "default_statement",
+          "named": true
+        },
+        {
           "type": "ellipsis_statement",
           "named": true
         },
@@ -8713,6 +8771,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "given_statement",
           "named": true
         },
         {
@@ -8945,6 +9007,10 @@
         },
         {
           "type": "version",
+          "named": true
+        },
+        {
+          "type": "when_statement",
           "named": true
         },
         {
@@ -11629,6 +11695,32 @@
     }
   },
   {
+    "type": "when_statement",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "condition": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "while_simple_statement",
     "named": true,
     "fields": {
@@ -12046,6 +12138,10 @@
     "named": true
   },
   {
+    "type": "default",
+    "named": false
+  },
+  {
     "type": "else",
     "named": false
   },
@@ -12091,6 +12187,10 @@
   },
   {
     "type": "ge",
+    "named": false
+  },
+  {
+    "type": "given",
     "named": false
   },
   {

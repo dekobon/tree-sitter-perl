@@ -84,6 +84,8 @@ export default grammar({
     [$.hash_ref, $.hash_dereference],
     [$.function_definition_without_sub, $.call_expression_with_bareword],
     [$._expression, $.call_expression_with_spaced_args],
+    [$._given_head, $.switch_word],
+    [$._when_head, $.switch_word],
   ],
 
   externals: $ => [
@@ -140,6 +142,13 @@ export default grammar({
     // terminator so recovery cannot insert a block at an ordinary semicolon.
     $._leading_semicolon,
     $._before_comma_and_sub,
+    // `given` or `when` before `(`, or `default` before `{`, where a
+    // statement can start: given ($x) { ... }, when (1) { ... }, default { ... }
+    $._given_keyword,
+    $._when_keyword,
+    $._default_keyword,
+    // nothing, after the list that follows `given` or `when`
+    $._switch_list_end,
   ],
   
   extras: $ => [
@@ -329,7 +338,9 @@ export default grammar({
       // conditional statements
       $.if_statement,
       $.unless_statement,
-      // $.given_statement,
+      $.given_statement,
+      $.when_statement,
+      $.default_statement,
 
       // loops
       $.while_statement,
@@ -518,19 +529,53 @@ export default grammar({
       field('alternative', $.block),
     ),
 
-    // given_statement: $ => seq(
-    //   'given',
-    //   '(',
-    //   field('value', choice($.scalar_variable, $._scalar_type)),
-    //   ')',
-    //   field('body', $.given_body),
-    // ),
+    // The switch feature. Where a statement can start the scanner claims
+    // `given` and `when` before `(`, and `default` before `{`. Whether a
+    // block follows the `)` tells `when ($x) { ... }` from the call
+    // `when($x);`, and only the parser can match the parentheses, so it reads
+    // on both ways from the word: as `_given_head` or `_when_head`, and as the
+    // name of a call in `switch_word`. `_switch_list_end` has no width and
+    // follows the list in both. With the same token after it, the list has the
+    // same states in both and is parsed once, and when an edit brings an old
+    // tree back, both readings reuse the same parts of it. After the marker a
+    // `{` continues the statement and anything else the call. `default(1)`,
+    // `default => 1` and `$h{default}` keep the word as an identifier. Perl
+    // accepts `when` and `default` in any block and reports one outside a
+    // topicalizer only when it runs, so neither is tied to an enclosing `given`.
+    given_statement: $ => seq(
+      $._given_head,
+      field('value', $.array),
+      $._switch_list_end,
+      field('body', $.block),
+    ),
 
-    // given_body: $ => seq(
-    //   'when',
-    //   $.array,
-    //   $.block,
-    // ),
+    when_statement: $ => seq(
+      $._when_head,
+      field('condition', $.array),
+      $._switch_list_end,
+      field('body', $.block),
+    ),
+
+    // These two stand before `switch_word`, and the statements carry no
+    // dynamic precedence. Arguments that read two ways, as in
+    // `when($x * SIZE - 1, 2);`, then come out as in a call under any other
+    // name, unless a comment follows the `)`, and a heredoc keeps a body that
+    // holds lines of these forms. After `switch_word` the other reading of
+    // such arguments would be kept.
+    _given_head: $ => alias($._given_keyword, 'given'),
+    _when_head: $ => alias($._when_keyword, 'when'),
+
+    // `given` or `when` as the name of a sub: `when($x);`, `given ($x) or die;`.
+    // Always aliased to call_expression_with_bareword, and visible for the
+    // reason given at `declarator`. Only call_expression_with_args_with_brackets
+    // takes it, so no call reads the block of a statement as a subscript of
+    // the list, as `foo (1) {a}` is read.
+    switch_word: $ => field('function_name', alias(choice($._given_keyword, $._when_keyword), $.identifier)),
+
+    default_statement: $ => seq(
+      alias($._default_keyword, 'default'),
+      field('body', $.block),
+    ),
 
     while_statement: $ => seq(
       optional($.label),
@@ -1281,9 +1326,10 @@ export default grammar({
       field('args', $.function_definition_without_sub),
     )),
 
-    call_expression_with_args_with_brackets: $ => prec.left(PRECEDENCE.TERM, seq(
-      $.call_expression_with_bareword,
-      field('args', $.array),
+    call_expression_with_args_with_brackets: $ => prec.left(PRECEDENCE.TERM, choice(
+      seq($.call_expression_with_bareword, field('args', $.array)),
+      // a sub named `given` or `when`: see given_statement
+      seq(alias($.switch_word, $.call_expression_with_bareword), field('args', $.array), $._switch_list_end),
     )),
 
     // call_expression_with_args_without_brackets: $ => prec.left(PRECEDENCE.LOWEST, seq(

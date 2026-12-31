@@ -50,6 +50,10 @@ enum TokenType {
   SUB_AFTER_EXPRESSION,
   LEADING_SEMICOLON,
   BEFORE_COMMA_AND_SUB,
+  GIVEN_KEYWORD,
+  WHEN_KEYWORD,
+  DEFAULT_KEYWORD,
+  SWITCH_LIST_END,
   EXTERNAL_TOKEN_COUNT,
 };
 
@@ -774,6 +778,28 @@ static bool scan_declarator_keyword(const Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
+// `given`, `when` and `default` are ordinary names unless a statement of the
+// switch feature can follow: `given (`, `when (` or `default {`. The word
+// has been read. After `given` and `when` the parser tells the statement
+// `when ($x) { ... }` from the call `when($x);` once it has matched the
+// parentheses, which no lookahead here could do for every string, pattern
+// and heredoc between them. `default(1)` and `default => 1` are not claimed.
+static enum TokenType switch_keyword(const char *word, size_t len) {
+  if (len == 5 && memcmp(word, "given", 5) == 0) return GIVEN_KEYWORD;
+  if (len == 4 && memcmp(word, "when", 4) == 0) return WHEN_KEYWORD;
+  if (len == 7 && memcmp(word, "default", 7) == 0) return DEFAULT_KEYWORD;
+  return EXTERNAL_TOKEN_COUNT;
+}
+
+static bool scan_switch_keyword(const Scanner *scanner, TSLexer *lexer, enum TokenType keyword) {
+  lexer->mark_end(lexer);
+  unsigned budget = SIGNATURE_LOOKAHEAD;
+  if (!look_past_gap(scanner, lexer, &budget)) return false;
+  if (lexer->lookahead != (keyword == DEFAULT_KEYWORD ? '{' : '(')) return false;
+  lexer->result_symbol = keyword;
+  return true;
+}
+
 // `sub` and the gap after it have been read at the start of a line, where an
 // expression could end. A name and then `{`, `(`, `:` or `;` make it a
 // declaration, which no expression can hold, so the statement before it ends
@@ -862,7 +888,13 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
   } else {
     const bool declarator = valid_symbols[DECLARATOR_KEYWORD];
     const bool sub = line_start && valid_symbols[SUB_AFTER_EXPRESSION];
-    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator && !sub) return false;
+    // The grammar lets `given` and `when` name a call wherever a term can
+    // start, and lets `default` only start a statement. So the token of
+    // `default` tells the start of a statement from an argument, where
+    // `when` may be a modifier instead: `foo when ($x);`.
+    const bool statement = valid_symbols[DEFAULT_KEYWORD];
+    if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator && !sub &&
+        !statement) return false;
     char word[16];
     size_t len = 0;
     while (is_identifier(lexer)) {
@@ -872,6 +904,10 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     }
     if (declarator && ((len == 6 && memcmp(word, "method", 6) == 0) || (len == 4 && memcmp(word, "func", 4) == 0))) {
       return scan_declarator_keyword(scanner, lexer);
+    }
+    const enum TokenType keyword = switch_keyword(word, len);
+    if (statement && keyword != EXTERNAL_TOKEN_COUNT && valid_symbols[keyword]) {
+      return scan_switch_keyword(scanner, lexer, keyword);
     }
     sub_word = sub && len == 3 && memcmp(word, "sub", 3) == 0;
     if (!is_autoquoted_keyword(word, len)) return false;
@@ -980,6 +1016,16 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
       && valid_symbols[START_DELIMITER_SLASH]
       && valid_symbols[AUTOMATIC_SEMICOLON]) {
     return false;
+  }
+
+  // The grammar asks for this marker after the list that follows `given` or
+  // `when`, in a statement and in a call, and nowhere else. It has no width
+  // and stands right after the `)`, before any comment, which then stays
+  // outside the call. It follows the test for error recovery above, so the
+  // scanner does not return it while the parser recovers.
+  if (valid_symbols[SWITCH_LIST_END]) {
+    lexer->result_symbol = SWITCH_LIST_END;
+    return true;
   }
 
   // Prefer adjacent subscripts to string text. In a regex, [ and { can
@@ -1380,7 +1426,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   if (valid_symbols[TRAILING_DOT_FLOAT] || valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[KEYWORD_IN_SUBSCRIPT] ||
       valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT] ||
       valid_symbols[DECLARATOR_KEYWORD] || valid_symbols[SUB_AFTER_EXPRESSION] ||
-      valid_symbols[LEADING_SEMICOLON] || valid_symbols[BEFORE_COMMA_AND_SUB]) {
+      valid_symbols[LEADING_SEMICOLON] || valid_symbols[BEFORE_COMMA_AND_SUB] || valid_symbols[DEFAULT_KEYWORD]) {
     // Skip what the grammar skips, whatever the locale calls a space. Do not
     // cross the start of a pending heredoc body during lookahead.
     bool line_start = false;

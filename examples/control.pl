@@ -41,19 +41,20 @@ else {
   print "else print this\n";
 }
 
-# my $num = rand();
- 
-# given ($num) {
-#    when (1) {
-#        say "is larger than 0.7";
-#    }
-#    when ($_ > 0.4) {
-#        say "$_ is larger than 0.4";
-#    }
-#    default {
-#        say "$_ is something else";
-#    }
-# }
+use feature qw(switch say);
+my $num = rand();
+
+given ($num) {
+   when ($_ > 0.7) {
+       say "is larger than 0.7";
+   }
+   when ($_ > 0.4) {
+       say "$_ is larger than 0.4";
+   }
+   default {
+       say "$_ is something else";
+   }
+}
 
 # my $i = 0;
 # MEOW: while ($i < 10) {

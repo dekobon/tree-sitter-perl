@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+- Recognize `given (EXPR) { ... }`, `when (EXPR) { ... }` and
+  `default { ... }` from the switch feature as `given_statement`,
+  `when_statement` and `default_statement`. The topic is the `value` field of
+  a `given`, the test is the `condition` field of a `when`, and each block is
+  the `body` field. Each word was an identifier before: a `given` or `when`
+  was a call whose argument list the block subscripted, or an `ERROR` where
+  the block did not read as a subscript, and `default { ... }` was a call that
+  took the block. At the start of a statement, `given($x);` and `when(1);`
+  remain calls. Other unchanged forms include `default(1)`,
+  `default => 1`, `$h{default}`, `$o->default` and `sub default { ... }`.
+  Both `print 1 when $x;` and `return when(1);` keep their
+  `when_simple_statement`. A call such as
+  `default { a => 1 };` at the start of a statement is now a
+  `default_statement`, and a call of a sub named `given` or `when` whose list
+  is subscripted with braces, such as `when (1) {a}->[0];`, now holds a
+  statement and an `ERROR`. A comment after the `)` of such a call, and a list
+  that is not closed, can also change its tree, as
+  [SPECIFICATION.md](SPECIFICATION.md) describes
+  ([#38](https://github.com/dekobon/tree-sitter-perl/issues/38)).
+- Highlight `given`, `when` and `default` as keywords in these statements,
+  and `when` as a statement modifier.
 - Recognize `method m($x) { ... }` and `func qw($x) { ... }` as declarations
   and preserve the following statement. For `s`, `tr` and `y`, a space or
   newline before the block distinguishes a declaration such as

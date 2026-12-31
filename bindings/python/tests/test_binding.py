@@ -46,6 +46,24 @@ class TestPerl(unittest.TestCase):
             {"keyword": [(0, 3), (12, 19), (30, 33), (40, 47)], "string": []},
         )
 
+    def test_switch_keywords(self) -> None:
+        self.assert_highlights(
+            b"given ($x) { when (1) { 1 } default { 2 } } 1 when $x;",
+            {"keyword": [(0, 5), (13, 17), (28, 35), (46, 50)], "function.call": []},
+        )
+        self.assert_highlights(
+            b"default(1); when(2); $h{default} = { when => 3 }; $o->given;",
+            {"keyword": []},
+        )
+        self.assert_highlights(
+            b"default(1); when(2); given(3);",
+            {"keyword": [], "function.call": [(0, 7), (12, 16), (21, 26)]},
+        )
+        self.assert_highlights(
+            b"my $x = when(1); return when(1);",
+            {"function.call": [(8, 12)], "keyword": [(0, 2), (17, 23), (24, 28)]},
+        )
+
     def test_autoquoted_keys_before_fat_commas(self) -> None:
         self.assert_highlights(
             b"$r->{for => 1};", {"string": [(5, 8)], "keyword": []}
