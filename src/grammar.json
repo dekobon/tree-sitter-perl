@@ -9159,6 +9159,17 @@
               ]
             },
             {
+              "type": "TOKEN",
+              "content": {
+                "type": "PREC",
+                "value": 1,
+                "content": {
+                  "type": "PATTERN",
+                  "value": "[ \\t\\v\\f\\r\\uFEFF\\u2060\\u200B\\u00A0]"
+                }
+              }
+            },
+            {
               "type": "PATTERN",
               "value": "[\\x00-\\x09\\x0b-\\x2e\\x30-\\x5a\\x5d-\\u{10fffe}]",
               "flags": "u"

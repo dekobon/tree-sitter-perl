@@ -109,6 +109,29 @@ fn signed_keyword_key_keeps_its_fields() {
 }
 
 #[test]
+fn comment_after_division_starts_at_the_hash() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for prefix in ["bar;", "foo / bar;", "foo / bar"] {
+        let source = format!("{prefix}\nsub \t# c\n  baz {{ 3 }}\n");
+        let tree = parser.parse(&source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let comment = root.named_child(1).unwrap().named_child(0).unwrap();
+        assert_eq!(comment.kind(), "comments");
+        assert_eq!(&source[comment.byte_range()], "# c");
+    }
+    check_replacement("bar\nsub # c\n  baz { 3 }\n", "bar", "foo / bar");
+    let tree = parser.parse("foo /bar # baz/;", None).unwrap();
+    assert!(!tree.root_node().has_error());
+    let sexp = tree.root_node().to_sexp();
+    assert!(sexp.contains("(regex_pattern_content)"));
+    assert!(!sexp.contains("(comments)"));
+}
+
+#[test]
 fn edit_method_and_func_declarations() {
     // The declarator token depends on text after it, up to the block.
     check_replacement("method foo { 1 }", "foo {", "foo, {");

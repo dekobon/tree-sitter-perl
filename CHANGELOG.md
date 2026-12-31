@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Keep spaces and tabs outside a comment after an ambiguous division such as
+  `foo / bar` followed by `sub # c` on the next line. Previously, edits to
+  the division could move the comment outside the reported changed ranges
+  ([#42](https://github.com/dekobon/tree-sitter-perl/issues/42)).
 - Recognize `given (EXPR) { ... }`, `when (EXPR) { ... }` and
   `default { ... }` from the switch feature as `given_statement`,
   `when_statement` and `default_statement`. The topic is the `value` field of
