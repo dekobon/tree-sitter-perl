@@ -4612,12 +4612,65 @@
         ]
       }
     },
+    "unary_name": {
+      "type": "FIELD",
+      "name": "function_name",
+      "content": {
+        "type": "ALIAS",
+        "content": {
+          "type": "SYMBOL",
+          "name": "_named_unary_before_sign"
+        },
+        "named": true,
+        "value": "identifier"
+      }
+    },
+    "unary_call": {
+      "type": "PREC_RIGHT",
+      "value": 74,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "unary_name"
+            },
+            "named": true,
+            "value": "call_expression_with_bareword"
+          },
+          {
+            "type": "FIELD",
+            "name": "args",
+            "content": {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_expression"
+              },
+              "named": true,
+              "value": "arguments"
+            }
+          }
+        ]
+      }
+    },
     "_expression_without_bareword": {
       "type": "PREC",
       "value": 1,
       "content": {
         "type": "CHOICE",
         "members": [
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "unary_call"
+            },
+            "named": true,
+            "value": "call_expression_with_spaced_args"
+          },
           {
             "type": "SYMBOL",
             "name": "call_expression_with_args_with_brackets"
@@ -13693,6 +13746,10 @@
     {
       "type": "SYMBOL",
       "name": "_time_before_arithmetic"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_named_unary_before_sign"
     }
   ],
   "inline": [

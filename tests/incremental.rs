@@ -466,6 +466,29 @@ fn edit_increments_of_call_results() {
 }
 
 #[test]
+fn signed_arguments_of_named_unary_operators() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for call in ["length +$a", "abs -$a", "length -1", "abs($a)"] {
+        let source = format!("$n = {call}, $b;");
+        let tree = parser.parse(&source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        assert_eq!(root.named_child_count(), 3, "{}", source);
+        let assignment = root.named_child(0).unwrap();
+        let operand = assignment.named_child(1).unwrap();
+        assert_eq!(&source[operand.byte_range()], call);
+        let args = operand.child_by_field_name("args").unwrap();
+        assert_eq!(args.named_child_count(), 1, "{}", source);
+        assert_eq!(root.named_child(1).unwrap().kind(), "normal_comma");
+    }
+    check_replacement("$n = length +$a, $b;\n", "length", "map");
+    check_replacement("$n = abs -$a, $b;\n", " -$a", "($a)");
+}
+
+#[test]
 fn operators_after_a_bare_name_keep_the_outer_comma() {
     let mut parser = Parser::new();
     parser

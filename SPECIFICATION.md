@@ -78,9 +78,10 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   the single expression: `has [qw(a b)] => (is => 'rw');`,
   `my %h = map +($_ => 1), @list;` and `return map [$_, 1], @list;` are calls.
   A comma list with no other reading stays a list, as in `$a = 1, $b = 2;`.
-  Perl's grouping depends on the operator or subroutine prototype. For example,
-  `length +$a, $b` leaves `$b` outside the unary builtin in Perl. The grammar
-  can include both arguments in the call. It recognizes unqualified `time`
+  Perl's grouping depends on the operator or subroutine prototype. The grammar
+  treats `length` and `abs` before a unary `+` or `-` as taking one argument,
+  so `length +$a, $b` leaves `$b` outside the call. It can still include both
+  arguments in `length $a, $b`. It recognizes unqualified `time`
   before `+`, `-`, `*`, `/` or `%` as a zero-argument builtin, without checking for a
   local override. It prefers a binary `and` even if the left operand could
   take arguments. In `$t = time * 2, 3;` and `$x = elapsed and 1, 3;` the
@@ -122,7 +123,7 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted
   keywords, and between `given` or `when` and its `(` or `default` and its
-  `{`, and before the arithmetic operator after `time`. Longer gaps can
+  `{`, and before the operator after `time`, `length` or `abs`. Longer gaps can
   change the parse.
 - A keyword after a minus sign and blanks that is the whole hash subscript,
   as in `$h{- and}`, is a `unary_expression` holding `keywords_in_hash_key`.

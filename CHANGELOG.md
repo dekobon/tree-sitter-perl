@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep the comma outside `length +$a, $b` and `abs -$a, $b`. Previously the
+  grammar passed both values to the builtin
+  ([#49](https://github.com/dekobon/tree-sitter-perl/issues/49)).
 - Keep spaces and tabs outside a comment after an ambiguous division such as
   `foo / bar` followed by `sub # c` on the next line. Previously, edits to
   the division could move the comment outside the reported changed ranges
