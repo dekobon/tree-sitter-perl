@@ -59,11 +59,11 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
 - `++` and `--` take the result of a call as their operand, before or after
   it, as in `pos($text)--`, `$o->count++`, `++$f->($x)` and `&$code++`. The
   call has its arguments in parentheses, goes through a reference or
-  `__SUB__`, or is a method call. A bare name is not such an operand, with or
-  without arguments after it: `foo++;`, `&foo++;`, `++foo;` and `++foo $x;`
-  hold an error. Perl accepts these for an lvalue sub, and `foo++;` only for
-  one declared to take no arguments. After a bare name `++` starts an
-  argument, as in `print ++$i;`. See the
+  `__SUB__`, or is a method call. Prefix operators also accept `++foo;` and
+  `++foo $x;`. The grammar accepts `&foo++;` but reads `++` after a plain
+  name as the start of an argument, as in `print ++$i;`. Thus `foo++;` holds
+  an error even though Perl accepts it for an lvalue sub declared to take no
+  arguments. See the
   [expression cases](test/corpus/expression.txt) from "increment and decrement
   of a call result" on.
 - Some statements read both as a comma list and as a single expression. A bare

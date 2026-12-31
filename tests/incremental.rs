@@ -508,15 +508,38 @@ fn edit_increments_of_call_results() {
             assert_eq!(operator.byte_range(), start..start + op.len(), "{}", source);
         }
     }
-    // A bare name is no operand, with or without arguments after it.
-    for source in [
-        "&foo++;\n",
-        "++foo;\n",
-        "foo--;\n",
-        "--&foo;\n",
-        "++foo $x;\n",
-        "foo { 1 }++;\n",
+    for (source, kind) in [
+        ("&foo++;", "call_expression_with_bareword"),
+        ("&Foo::bar--;", "call_expression_with_bareword"),
+        ("&foo($x)++;", "call_expression_with_args_with_brackets"),
+        ("++foo;", "call_expression_with_bareword"),
+        ("--&foo;", "call_expression_with_bareword"),
+        ("++foo $x;", "call_expression_with_spaced_args"),
     ] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let unary = root.named_child(0).unwrap();
+        assert_eq!(unary.kind(), "unary_expression");
+        let operand = unary.child_by_field_name("variable").unwrap();
+        assert_eq!(operand.kind(), kind, "{}", source);
+        if kind == "call_expression_with_bareword" {
+            assert!(operand.child_by_field_name("function_name").is_some());
+        }
+    }
+    check_replacement("&foo++;\n", "&foo", "foo()");
+    check_replacement("++foo $x;\n", " $x", "($x)");
+    // After a plain name the operator still starts an argument.
+    for source in ["foo ++$x;", "foo --$x;"] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let call = root.named_child(0).unwrap();
+        assert_eq!(call.kind(), "call_expression_with_spaced_args");
+        let args = call.child_by_field_name("args").unwrap();
+        assert_eq!(args.named_child(0).unwrap().kind(), "unary_expression");
+    }
+    for source in ["foo++;\n", "foo--;\n", "foo { 1 }++;\n"] {
         let tree = parser.parse(source, None).unwrap();
         assert!(tree.root_node().has_error(), "{}", source);
     }

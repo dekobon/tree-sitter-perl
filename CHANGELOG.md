@@ -47,9 +47,12 @@
   `++$o->count;` held an error before, and inside a larger expression the
   operator could apply to more than the call, so `$n = $o->count++;` was
   `($n = $o->count)++`. `foo($x)++;` was a call of `foo` with `($x)++` as its
-  argument and is now a `unary_expression` around the call. A bare name is
-  still not an operand, so `&foo++;` and `++foo;` hold an error
+  argument and is now a `unary_expression` around the call
   ([#40](https://github.com/dekobon/tree-sitter-perl/issues/40)).
+- Accept prefix increments of bare calls such as `++foo;` and `++foo $x;`,
+  and postfix increments with an explicit ampersand, as in `&foo++;`.
+  `print ++$i;` still increments the argument
+  ([#47](https://github.com/dekobon/tree-sitter-perl/issues/47)).
 - Prefer a call over a competing comma list in expression statements,
   including those before a named sub, and in a `return` that starts a
   statement. Previously, a following statement could turn `has [qw(a b)] =>
