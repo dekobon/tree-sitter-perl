@@ -114,7 +114,7 @@ fn comment_after_division_starts_at_the_hash() {
     parser
         .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
         .unwrap();
-    for prefix in ["bar;", "foo / bar;", "foo / bar"] {
+    for prefix in ["bar;", "foo / bar;", "foo / bar", "foo / \"[\""] {
         let source = format!("{prefix}\nsub \t# c\n  baz {{ 3 }}\n");
         let tree = parser.parse(&source, None).unwrap();
         let root = tree.root_node();

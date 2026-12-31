@@ -11,6 +11,11 @@ const SUBSCRIPT_TEXT = /[\x00-\x21\x23\x25-\x5b\x5d-\u{10fffe}]+/u; // except ",
 const SUBSCRIPT_ESCAPE = /\\[\x00-\x21\x23\x25-\u{10fffe}]/u; // except " and $
 /* eslint-enable no-control-regex */
 
+// Consume blanks before `#` separately inside and outside character classes.
+// Otherwise a competing division parse can reuse a `#` token that includes
+// those blanks as a comment opener, moving the comment's start (#42).
+const REGEX_BLANK = /[ \t\v\f\r\uFEFF\u2060\u200B\u00A0]/;
+
 // Higher values bind more tightly.
 const PRECEDENCE = {
   // A TERM has the highest precedence in Perl.
@@ -1680,15 +1685,13 @@ export default grammar({
           '[',
           repeat(choice(
             seq('\\', REGEX_ESCAPED_CHAR),
+            token(prec(1, REGEX_BLANK)),
             REGEX_CLASS_CHAR
           )),
           ']'
         ),              // square-bracket-delimited character class
         seq('\\', REGEX_ESCAPED_CHAR),
-        // Consume blanks before `#` as pattern text. Otherwise the lexer can
-        // include them in the `#` token and reuse it as a comment opener on
-        // the competing division path, moving the comment's start (#42).
-        token(prec(1, /[ \t\v\f\r\uFEFF\u2060\u200B\u00A0]/)),
+        token(prec(1, REGEX_BLANK)),
         REGEX_CHAR,
         seq(optional('\\'), '#')      // forcing #, so that it doesn't go into perl comments
       ),
