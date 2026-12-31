@@ -118,6 +118,32 @@ fn scalar_argument_in_hash_key() {
 }
 
 #[test]
+fn signed_builtin_in_hash_key() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (source, call) in [
+        ("$h{abs -$x};", "abs -$x"),
+        ("$r->{length +$x};", "length +$x"),
+        ("@h{abs -$x, $y};", "abs -$x"),
+        (r#""$h{length +$x}";"#, "length +$x"),
+    ] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}: {}", source, root.to_sexp());
+        let start = source.find(call).unwrap();
+        let key = root
+            .named_descendant_for_byte_range(start, start + call.len())
+            .unwrap();
+        assert_eq!(key.kind(), "call_expression_with_spaced_args", "{source}");
+        assert_eq!(&source[key.byte_range()], call);
+    }
+    check_replacement("$h{abs -$x};\n", "abs", "foo");
+    check_replacement("$h{length +$x};\n", " +$x", "");
+}
+
+#[test]
 fn signed_keyword_key_keeps_its_fields() {
     let mut parser = Parser::new();
     parser
@@ -577,6 +603,42 @@ fn signed_arguments_of_named_unary_operators() {
     }
     check_replacement("$n = length +$a, $b;\n", "length", "map");
     check_replacement("$n = abs -$a, $b;\n", " -$a", "($a)");
+}
+
+#[test]
+fn comma_after_builtin_in_expression_lists() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for source in [
+        "$x = time + 1, $y = 2 if $c;",
+        "time + 1, f() if $ok;",
+        "sub f { abs -$x, $y if $c; }",
+        "use constant C => length +1, 2;",
+        "${time + 1, $ref};",
+        "$#{abs -$x, $ref};",
+        r#""$a[time + 1, $i]";"#,
+        r#""${a[length +$x, $i]}";"#,
+    ] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}: {}", source, root.to_sexp());
+        let offset = source.find(',').unwrap();
+        let comma = root
+            .named_descendant_for_byte_range(offset, offset + 1)
+            .unwrap();
+        assert_eq!(comma.kind(), "normal_comma", "{source}");
+        assert_ne!(comma.parent().unwrap().kind(), "arguments", "{source}");
+    }
+    let tree = parser.parse("print 1, 2 if $ok;", None).unwrap();
+    let root = tree.root_node();
+    assert!(!root.has_error());
+    let statement = root.named_child(0).unwrap();
+    let call = statement.named_child(0).unwrap();
+    let args = call.child_by_field_name("args").unwrap();
+    assert_eq!(args.named_child(1).unwrap().kind(), "normal_comma");
+    check_replacement("$x = time + 1, $y = 2 if $c;\n", " if $c", "");
 }
 
 #[test]

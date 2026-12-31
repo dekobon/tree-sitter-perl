@@ -274,7 +274,7 @@ export default grammar({
       'constant',
       choice(
         seq(
-          field('constant', choice($.identifier, $._string)), $._comma_operator, field('value', $._expression)
+          field('constant', choice($.identifier, $._string)), $._comma_operator, field('value', $._expression_list)
         ),
         field('value', $.hash_ref),
       ),
@@ -323,8 +323,25 @@ export default grammar({
       $.semi_colon,
     ),
 
+    // Once `time + 1` and `abs -$x` end before a comma, the surrounding
+    // construct must be able to consume the rest of the list. Prefer an
+    // existing single expression, and leave ambiguous bare calls alone.
+    _expression_list: $ => choice(
+      $._expression,
+      prec.dynamic(-1, seq(
+        choice($._expression_without_l_value, alias($.unary_call, $.call_expression_with_spaced_args)),
+        repeat1(seq($._list_separator, $._expression)),
+      )),
+    ),
+
     _expression_or_return_expression: $ => choice(
       $._expression,
+      // A bare name after a comma can take the modifier as an argument.
+      // Require a complete operand there, as in `time + 1, f() if $ok`.
+      prec.dynamic(-1, seq(
+        $._expression,
+        repeat1(seq($._list_separator, choice($._expression_without_l_value, getCallResults($)))),
+      )),
       $.return_expression,
     ),
 
@@ -1769,7 +1786,7 @@ export default grammar({
       seq(field('variable', $._expression), field('operator', '.'), field('variable', $._quoted_subscript)),
     )),
     _braced_index: $ => seq(optional($.arrow_operator), '[', field('index', choice(
-      $._expression, $._quoted_subscript,
+      $._expression_list, $._quoted_subscript,
     )), ']'),
     _braced_key: $ => seq(optional($.arrow_operator), '{', field('hash_key', $._quoted_hash_keys), '}'),
 
@@ -1777,9 +1794,9 @@ export default grammar({
     // Only a string delimited by " writes a quote as \"; in qq{} and in a
     // heredoc \"k" is a reference to a string.
     _string_index: $ => seq(choice(
-      seq($._interpolated_index, field('index', $._expression)),
+      seq($._interpolated_index, field('index', $._expression_list)),
       seq($._interpolated_index_in_quotes, field('index', choice(
-        $._expression, $._quoted_subscript,
+        $._expression_list, $._quoted_subscript,
       ))),
     ), ']'),
     _string_key: $ => seq(choice(
@@ -1962,14 +1979,14 @@ export default grammar({
     scalar_dereference: $ => prec.right(PRECEDENCE.TERM, seq(
       '$',
       choice(
-        with_curly_brackets($._expression),
+        with_curly_brackets($._expression_list),
         with_or_without_curly_brackets($.scalar_dereference),
         with_or_without_curly_brackets($.scalar_variable),
       ),
     )),
     length_expression: $ => choice(
       prec.right(PRECEDENCE.TERM, seq('$#', choice(
-        with_curly_brackets($._expression),
+        with_curly_brackets($._expression_list),
         with_or_without_curly_brackets($.identifier),
         $.scalar_variable,
         $.scalar_dereference,
@@ -2241,6 +2258,7 @@ function getHashKeyValues($) {
     $.word_list_qw,
     $.call_expression_with_args_with_brackets,
     alias($.key_call, $.call_expression_with_spaced_args),
+    alias($.unary_call, $.call_expression_with_spaced_args),
     $._variables,
     $._string,
     $.binary_expression,
