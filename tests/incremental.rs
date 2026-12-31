@@ -189,6 +189,43 @@ fn edit_method_and_func_declarations() {
 }
 
 #[test]
+fn c_style_for_clauses() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (source, counts) in [
+        ("for (;;) {}", [0, 0, 0]),
+        ("for (my $i = 0;;) {}", [1, 0, 0]),
+        ("for (; $i < 3;) {}", [0, 1, 0]),
+        ("for (;; $i++) {}", [0, 0, 1]),
+        ("for ($i = 0; $i < 3; $i++, $j++) {}", [1, 1, 3]),
+        ("for ($i = 0, $j = 0; $i++, $j < 3;) {}", [3, 3, 0]),
+    ] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let node = root.named_child(0).unwrap();
+        assert_eq!(node.kind(), "for_statement_1");
+        for (name, expected) in ["initializer", "condition", "incrementor"]
+            .iter()
+            .zip(counts)
+        {
+            let mut cursor = node.walk();
+            let clause = node.children_by_field_name(name, &mut cursor);
+            assert_eq!(clause.count(), expected, "{}: {}", source, name);
+        }
+    }
+    let tree = parser.parse("for ($a, $b) {}", None).unwrap();
+    assert!(!tree.root_node().has_error());
+    assert_eq!(
+        tree.root_node().named_child(0).unwrap().kind(),
+        "for_statement_2"
+    );
+    check_replacement("for (;; $i++, $j++) {}\n", ";; ", "");
+}
+
+#[test]
 fn edit_switch_statements() {
     // `given` and `when` start a statement or a call, and the block after
     // the `)` decides which.

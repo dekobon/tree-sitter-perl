@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Accept omitted clauses and comma-separated expressions in C-style `for`
+  loops. Each clause field includes its expressions and separators, as in
+  `for (;; $i++, $j++) { ... }`
+  ([#44](https://github.com/dekobon/tree-sitter-perl/issues/44)).
 - Keep the comma outside `length +$a, $b` and `abs -$a, $b`. Previously the
   grammar passed both values to the builtin
   ([#49](https://github.com/dekobon/tree-sitter-perl/issues/49)).
