@@ -151,6 +151,7 @@ export default grammar({
     $._switch_list_end,
     // The zero-argument builtin followed by an arithmetic operator.
     $._time_before_arithmetic,
+    $._named_unary_before_sign,
   ],
   
   extras: $ => [
@@ -817,7 +818,16 @@ export default grammar({
       $.ternary_expression,
     )),
 
+    // In `length +$a, $b` the sign starts the operand, but the comma ends
+    // the call. Keep the same nodes and fields as other spaced calls.
+    unary_name: $ => field('function_name', alias($._named_unary_before_sign, $.identifier)),
+    unary_call: $ => prec.right(PRECEDENCE.NAMED_UNARY, seq(
+      alias($.unary_name, $.call_expression_with_bareword),
+      field('args', alias($._expression, $.arguments)),
+    )),
+
     _expression_without_bareword: $ => prec(PRECEDENCE.LOWEST, choice(
+      alias($.unary_call, $.call_expression_with_spaced_args),
       $.call_expression_with_args_with_brackets,
       $.call_expression_with_variable,
       $.call_expression_with_spaced_args,

@@ -763,6 +763,11 @@ int main(void) {
     "time()", "times + 1", "time => 1", "time}", "time->m", "time++", "time--", "time::f", "time // 1", NULL,
   };
   for (unsigned i = 0; ordinary[i]; i++) assert(token(&scanner, TIME_BEFORE_ARITHMETIC, ordinary[i]) == -1);
+  assert(token(&scanner, NAMED_UNARY_BEFORE_SIGN, "length +$a") == NAMED_UNARY_BEFORE_SIGN);
+  assert(token(&scanner, NAMED_UNARY_BEFORE_SIGN, "abs -1") == NAMED_UNARY_BEFORE_SIGN);
+  assert(token(&scanner, NAMED_UNARY_BEFORE_SIGN, "length->m") == -1);
+  assert(token(&scanner, NAMED_UNARY_BEFORE_SIGN, "abs($a)") == -1);
+  assert(token(&scanner, NAMED_UNARY_BEFORE_SIGN, "length * 2") == -1);
   assert(token(&scanner, LEADING_SEMICOLON, " \n; $_ => 1 }") == LEADING_SEMICOLON);
   assert(token(&scanner, LEADING_SEMICOLON, " $_ => 1 }") == -1);
   assert(token(&scanner, SUB_AFTER_EXPRESSION, ";") == -1);
@@ -923,6 +928,7 @@ int main(void) {
   assert(switch_word(&restored, "default {") == DEFAULT_KEYWORD);
   assert(switch_word(&restored, "default\n{") == -1);
   assert(token(&restored, TIME_BEFORE_ARITHMETIC, "time\n+ 1") == -1);
+  assert(token(&restored, NAMED_UNARY_BEFORE_SIGN, "length\n+ 1") == -1);
   // The parser never asks for the declarator alone: at the start of a
   // statement the heredoc body is valid too. It starts at the newline, after
   // any blanks, and code before it on the same line is scanned as usual.
