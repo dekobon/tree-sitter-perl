@@ -1010,17 +1010,26 @@ export default grammar({
     // auto increment and auto decrement
     //
     // The operand can be the result of a call, as Perl allows for `pos` and
-    // for lvalue subs: `pos($x)--`, `$o->count++`, `++$f->()`. A bare name
-    // such as `foo` or `&foo` is not among these calls: after it `++` starts
-    // an argument, as in `print ++$i`.
+    // for lvalue subs: `pos($x)--`, `$o->count++`, `++$f->()`. A prefix
+    // operator can precede a bare name. In postfix position require `&foo`
+    // or a completed call, or `print ++$i` could read as `print++`.
     _auto_increment_decrement: $ => prec(PRECEDENCE.AUTO_INCREMENT_DECREMENT, choice(
       seq(
-        field('variable', choice($._expression_without_l_value, getCallResults($))),
+        field('variable', choice(
+          $._expression_without_l_value,
+          getCallResults($),
+          alias($._ampersand_call, $.call_expression_with_bareword),
+        )),
         field('operator', choice('++', '--')),
       ),
       seq(
         field('operator', choice('++', '--')),
-        field('variable', choice($._expression_without_l_value, getCallResults($))),
+        field('variable', choice(
+          $._expression_without_l_value,
+          getCallResults($),
+          $.call_expression_with_bareword,
+          $.call_expression_with_spaced_args,
+        )),
       ),
     )),
 
@@ -1393,13 +1402,12 @@ export default grammar({
 
     call_expression_with_bareword: $ => prec(PRECEDENCE.LOWEST, seq(
       optional($._and_before_sub),
-      optional(seq(
-        field('package_name', $.package_name),
-        token.immediate('::'),
-      )),
-      field('function_name', choice(
-        $.identifier,
-      )),
+      barewordName($),
+    )),
+
+    _ampersand_call: $ => prec(PRECEDENCE.TERM, seq(
+      $._and_before_sub,
+      barewordName($),
     )),
 
     _and_before_sub: $ => prec.left(PRECEDENCE.LOWEST, /&/),
@@ -2175,7 +2183,14 @@ function fileModifiers(suffix, terminated) {
   }]));
 }
 
-// The calls whose result `++` and `--` take as their operand.
+function barewordName($) {
+  return seq(
+    optional(seq(field('package_name', $.package_name), token.immediate('::'))),
+    field('function_name', $.identifier),
+  );
+}
+
+// Calls accepted on either side of `++` and `--`.
 function getCallResults($) {
   return choice(
     $.call_expression_with_args_with_brackets,

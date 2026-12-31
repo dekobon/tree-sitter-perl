@@ -5284,6 +5284,15 @@
                           "name": "method_invocation"
                         }
                       ]
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_ampersand_call"
+                      },
+                      "named": true,
+                      "value": "call_expression_with_bareword"
                     }
                   ]
                 }
@@ -5357,6 +5366,14 @@
                           "name": "method_invocation"
                         }
                       ]
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "call_expression_with_bareword"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "call_expression_with_spaced_args"
                     }
                   ]
                 }
@@ -7547,45 +7564,99 @@
             ]
           },
           {
-            "type": "CHOICE",
+            "type": "SEQ",
             "members": [
               {
-                "type": "SEQ",
+                "type": "CHOICE",
                 "members": [
                   {
-                    "type": "FIELD",
-                    "name": "package_name",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "package_name"
-                    }
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "FIELD",
+                        "name": "package_name",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "package_name"
+                        }
+                      },
+                      {
+                        "type": "IMMEDIATE_TOKEN",
+                        "content": {
+                          "type": "STRING",
+                          "value": "::"
+                        }
+                      }
+                    ]
                   },
                   {
-                    "type": "IMMEDIATE_TOKEN",
-                    "content": {
-                      "type": "STRING",
-                      "value": "::"
-                    }
+                    "type": "BLANK"
                   }
                 ]
               },
               {
-                "type": "BLANK"
-              }
-            ]
-          },
-          {
-            "type": "FIELD",
-            "name": "function_name",
-            "content": {
-              "type": "CHOICE",
-              "members": [
-                {
+                "type": "FIELD",
+                "name": "function_name",
+                "content": {
                   "type": "SYMBOL",
                   "name": "identifier"
                 }
-              ]
-            }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "_ampersand_call": {
+      "type": "PREC",
+      "value": 100,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_and_before_sub"
+          },
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "FIELD",
+                        "name": "package_name",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "package_name"
+                        }
+                      },
+                      {
+                        "type": "IMMEDIATE_TOKEN",
+                        "content": {
+                          "type": "STRING",
+                          "value": "::"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              },
+              {
+                "type": "FIELD",
+                "name": "function_name",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                }
+              }
+            ]
           }
         ]
       }
