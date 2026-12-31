@@ -38,3 +38,125 @@ return wantarray;
   (return_expression
     (call_expression_with_bareword
       (identifier))))
+
+==================================================
+calls with a list of arguments after a bare name
+==================================================
+
+has [qw(key value)] => (is => 'rw');
+no Moose;
+
+sub pairs {
+    my %seen = map +($_ => 1), "a", "b";
+    my @pairs = map [$_, 1], @names;
+    return map [$_ => 1], @names if $list;
+}
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (array_ref
+        (word_list_qw
+          (start_delimiter_qw)
+          (list_item)
+          (list_item)
+          (end_delimiter_qw)))
+      (fat_comma)
+      (array
+        (call_expression_with_bareword
+          function_name: (identifier))
+        (fat_comma)
+        (string_single_quoted))))
+  (use_no_statement
+    package_name: (package_name
+      (identifier)))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (binary_expression
+        variable: (variable_declaration
+          (scope)
+          variable_name: (hash_variable))
+        variable: (call_expression_with_spaced_args
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (arguments
+            (unary_expression
+              variable: (array
+                (special_scalar_variable)
+                (fat_comma)
+                (integer)))
+            (normal_comma)
+            (string_double_quoted)
+            (normal_comma)
+            (string_double_quoted))))
+      (binary_expression
+        variable: (variable_declaration
+          (scope)
+          variable_name: (array_variable))
+        variable: (call_expression_with_spaced_args
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (arguments
+            (array_ref
+              (special_scalar_variable)
+              (normal_comma)
+              (integer))
+            (normal_comma)
+            (array_variable))))
+      (single_line_statement
+        (return_expression
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (arguments
+              (array_ref
+                (special_scalar_variable)
+                (fat_comma)
+                (integer))
+              (normal_comma)
+              (array_variable))))
+        (if_simple_statement
+          condition: (arguments
+            (scalar_variable)))))))
+
+==================================================
+comma lists that are statements
+==================================================
+
+$a = 1, $b = 2;
+
+sub pair {
+    $a = 1, $b = 2;
+    $x[0], $y;
+}
+
+---
+
+(source_file
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (integer))
+  (normal_comma)
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (integer))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (binary_expression
+        variable: (scalar_variable)
+        variable: (integer))
+      (normal_comma)
+      (binary_expression
+        variable: (scalar_variable)
+        variable: (integer))
+      (array_access_variable
+        array_variable: (scalar_variable)
+        index: (integer))
+      (normal_comma)
+      (scalar_variable))))

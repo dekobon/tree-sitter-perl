@@ -872,3 +872,107 @@ my $o = 0o17;
       (scope)
       (scalar_variable))
     (octal)))
+
+==================================================
+increment and decrement of a call result
+==================================================
+
+pos($text)--;
+--pos($text);
+$o->count++;
+++$o->count;
+$total = $f->($x)++ + 1;
+--&$f;
+&$code++;
+__SUB__->($n - 1)++;
+print next_id()++, "\n";
+
+---
+
+(source_file
+  (unary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable))))
+  (unary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable))))
+  (unary_expression
+    variable: (method_invocation
+      object_return_value: (scalar_variable)
+      (arrow_operator)
+      function_name: (identifier)))
+  (unary_expression
+    variable: (method_invocation
+      object_return_value: (scalar_variable)
+      (arrow_operator)
+      function_name: (identifier)))
+  (binary_expression
+    variable: (scalar_variable)
+    variable: (binary_expression
+      variable: (unary_expression
+        variable: (method_invocation
+          object_return_value: (scalar_variable)
+          (arrow_operator)
+          (array
+            (scalar_variable))))
+      variable: (integer)))
+  (unary_expression
+    variable: (call_expression_with_variable
+      (scalar_variable)))
+  (unary_expression
+    variable: (call_expression_with_variable
+      (scalar_variable)))
+  (unary_expression
+    variable: (call_expression_recursive
+      (array
+        (binary_expression
+          variable: (scalar_variable)
+          variable: (integer)))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (unary_expression
+        variable: (call_expression_with_args_with_brackets
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (array)))
+      (normal_comma)
+      (string_double_quoted
+        (escape_sequence)))))
+
+==================================================
+increment of a variable in an argument list
+==================================================
+
+print ++$i;
+push @seen, $n++;
+$h{$key}++;
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (unary_expression
+        variable: (scalar_variable))))
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (array_variable)
+      (normal_comma)
+      (unary_expression
+        variable: (scalar_variable))))
+  (unary_expression
+    variable: (hash_access_variable_simple
+      hash_variable: (scalar_variable)
+      key: (scalar_variable))))

@@ -23,6 +23,26 @@
   ([#38](https://github.com/dekobon/tree-sitter-perl/issues/38)).
 - Highlight `given`, `when` and `default` as keywords in these statements,
   and `when` as a statement modifier.
+- Read the result of a call as the operand of `++` and `--`, as in
+  `pos($text)--`, `$o->count++` and `++$f->($x)`. `$o->count++;` and
+  `++$o->count;` held an error before, and inside a larger expression the
+  operator could apply to more than the call, so `$n = $o->count++;` was
+  `($n = $o->count)++`. `foo($x)++;` was a call of `foo` with `($x)++` as its
+  argument and is now a `unary_expression` around the call. A bare name is
+  still not an operand, so `&foo++;` and `++foo;` hold an error
+  ([#40](https://github.com/dekobon/tree-sitter-perl/issues/40)).
+- Prefer a call over a competing comma list in expression statements,
+  including those before a named sub, and in a `return` that starts a
+  statement. Previously, a following statement could turn `has [qw(a b)] =>
+  (is => 'rw');` into an array access followed by a list. In a block,
+  `my %h = map +($_ => 1), 2;` could become a sum followed by a list, and
+  `push @a, (0) x ($m - 1), $g;` a repetition followed by a list. These
+  examples now keep their call arguments together. Read `time` before `+`,
+  `-`, `*`, `/` and `%` as a zero-argument builtin and prefer a left operand for `and`.
+  This keeps the comma outside the assignment in `$t = time * 2, 3;` and
+  outside the logical expression in `$x = elapsed and 1, 3;`. See
+  [SPECIFICATION.md](SPECIFICATION.md) for limits on nested lists and operator
+  arity ([#41](https://github.com/dekobon/tree-sitter-perl/issues/41)).
 - Recognize `method m($x) { ... }` and `func qw($x) { ... }` as declarations
   and preserve the following statement. For `s`, `tr` and `y`, a space or
   newline before the block distinguishes a declaration such as

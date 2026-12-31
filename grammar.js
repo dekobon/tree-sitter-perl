@@ -149,6 +149,8 @@ export default grammar({
     $._default_keyword,
     // nothing, after the list that follows `given` or `when`
     $._switch_list_end,
+    // The zero-argument builtin followed by an arithmetic operator.
+    $._time_before_arithmetic,
   ],
   
   extras: $ => [
@@ -349,8 +351,23 @@ export default grammar({
       $.for_statement_2,
     ),
 
+    // A statement that is a comma list gives way to another reading of the
+    // same text. A bare name before `+`, `-`, `*`, `&` or `[` is an
+    // operand or the name of a call with arguments, and an argument in
+    // parentheses before a binary operator ends a call or starts an operand.
+    // With a comma after either, both readings parse.
+    // `has [qw(a b)] => (is => 'rw');` and `my %h = map +($_ => 1), @list;`
+    // are then calls. Without the precedence the readings tie, and the text
+    // around the statement decided which one was kept.
+    //
+    // The statement before a named sub and the list of `return` carry the
+    // same precedence. A list inside parentheses, brackets or the arguments
+    // of a call carries none, and the readings still tie there. That
+    // includes the list of a statement modifier, which shares its rule with
+    // the arguments of a call, and of a `return` after an operator, which is
+    // read as a call.
     _expression_statement: $ => seq(
-      commaSeparated($, $._expression),
+      commaSeparated($, $._expression, true, -1),
       $.semi_colon,
     ),
 
@@ -364,7 +381,7 @@ export default grammar({
     // what closes a block whose braces a syntax error miscounted.
     _statement_before_sub: $ => seq(
       choice(
-        commaSeparated($, $._expression),
+        commaSeparated($, $._expression, true, -1),
         $.return_expression,
         alias($._package_before_sub, $.package_statement),
         alias($._single_line_before_sub, $.single_line_statement),
@@ -775,7 +792,7 @@ export default grammar({
 
     return_expression: $ => prec.left(seq(
       'return',
-      optional(commaSeparated($, $._expression)),
+      optional(commaSeparated($, $._expression, true, -1)),
     )),
 
     // _expression_without_array: $ => prec(PRECEDENCE.LOWEST, choice(
@@ -836,7 +853,12 @@ export default grammar({
 
     )),
 
+    // Keep the usual call fields, but don't offer this name to the spaced
+    // call rule: in `time * 2, 3` the star cannot introduce a typeglob.
+    time_builtin: $ => field('function_name', alias($._time_before_arithmetic, $.identifier)),
+
     _expression: $ => prec(PRECEDENCE.LOWEST, choice(
+      alias($.time_builtin, $.call_expression_with_bareword),
       $._expression_without_bareword,
 
       $.call_expression_with_bareword,
@@ -974,14 +996,19 @@ export default grammar({
 
     // no associativity
     // auto increment and auto decrement
+    //
+    // The operand can be the result of a call, as Perl allows for `pos` and
+    // for lvalue subs: `pos($x)--`, `$o->count++`, `++$f->()`. A bare name
+    // such as `foo` or `&foo` is not among these calls: after it `++` starts
+    // an argument, as in `print ++$i`.
     _auto_increment_decrement: $ => prec(PRECEDENCE.AUTO_INCREMENT_DECREMENT, choice(
       seq(
-        field('variable', $._expression_without_l_value),
+        field('variable', choice($._expression_without_l_value, getCallResults($))),
         field('operator', choice('++', '--')),
       ),
       seq(
         field('operator', choice('++', '--')),
-        field('variable', $._expression_without_l_value),
+        field('variable', choice($._expression_without_l_value, getCallResults($))),
       ),
     )),
 
@@ -1235,10 +1262,12 @@ export default grammar({
       field('variable', $._expression),
     )),
 
-    _unary_and: $ => prec.left(PRECEDENCE.UNARY_AND, seq(
-      optional(field('variable', $._expression)),
-      field('operator', 'and'),
-      field('variable', $._expression),
+    // Keep a leading `and` for fragments, but prefer a left operand even
+    // when its statement is a comma list (-1). Rewarding the binary form
+    // instead would favor parsing lines inside heredoc bodies as code.
+    _unary_and: $ => prec.left(PRECEDENCE.UNARY_AND, choice(
+      seq(field('variable', $._expression), field('operator', 'and'), field('variable', $._expression)),
+      prec.dynamic(-2, seq(field('operator', 'and'), field('variable', $._expression))),
     )),
 
     _logical_verbal_or_xor: $ => prec.left(PRECEDENCE.OR_XOR, choice(
@@ -2026,12 +2055,19 @@ function commaItem($, rule, wrapBrackets) {
     : base;
 }
 
-function commaSeparated($, rule, wrapFirst = true) {
+// With `listPrecedence`, a list of two or more items carries that dynamic
+// precedence, and so does a single item with a separator after it. A single
+// item alone carries none.
+function commaSeparated($, rule, wrapFirst = true, listPrecedence = 0) {
   const separator = rule.name === '_expression' ? $._list_separator : $._comma_operator;
-  return prec.left(PRECEDENCE.COMMA_OPERATORS, seq(
-    commaItem($, rule, wrapFirst),
-    repeat(prec.left(PRECEDENCE.COMMA_OPERATORS, seq(separator, prec(PRECEDENCE.COMMA_OPERATORS, commaItem($, rule, true))))),
-    optional(separator),
+  const first = commaItem($, rule, wrapFirst);
+  const next = prec.left(PRECEDENCE.COMMA_OPERATORS, seq(separator, prec(PRECEDENCE.COMMA_OPERATORS, commaItem($, rule, true))));
+  if (listPrecedence === 0) {
+    return prec.left(PRECEDENCE.COMMA_OPERATORS, seq(first, repeat(next), optional(separator)));
+  }
+  return prec.left(PRECEDENCE.COMMA_OPERATORS, choice(
+    seq(first, optional(prec.dynamic(listPrecedence, separator))),
+    prec.dynamic(listPrecedence, seq(first, repeat1(next), optional(separator))),
   ));
 }
 
@@ -2105,6 +2141,16 @@ function fileModifiers(suffix, terminated) {
     ));
     return terminated ? prec.left(seq(head, $.semi_colon)) : head;
   }]));
+}
+
+// The calls whose result `++` and `--` take as their operand.
+function getCallResults($) {
+  return choice(
+    $.call_expression_with_args_with_brackets,
+    $.call_expression_with_variable,
+    $.call_expression_recursive,
+    $.method_invocation,
+  );
 }
 
 function getLValueRules($) {

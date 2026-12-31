@@ -858,8 +858,8 @@ for ($x) {
         condition: (array
           (binary_expression
             variable: (binary_expression
-              variable: (package_name
-                (identifier))
+              variable: (call_expression_with_bareword
+                function_name: (identifier))
               variable: (integer))
             (scalar_variable)))
         body: (block
@@ -1047,3 +1047,33 @@ given($x * SIZE - 1, 2) or die;
         (integer)))
     variable: (call_expression_with_bareword
       function_name: (identifier))))
+
+=================================================
+calls of when and given before an increment
+=================================================
+
+when($x)++;
+given ($x)--;
+whom($x)++;
+
+---
+
+(source_file
+  (unary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable))))
+  (unary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable))))
+  (unary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable)))))

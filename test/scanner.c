@@ -754,6 +754,15 @@ int main(void) {
   test_sub_after_expression(&scanner);
   test_before_comma_and_sub(&scanner);
   test_switch_keywords(&scanner);
+  assert(token(&scanner, TIME_BEFORE_ARITHMETIC, "time * 2") == TIME_BEFORE_ARITHMETIC);
+  assert(token(&scanner, TIME_BEFORE_ARITHMETIC, "time # c\n- $start") == TIME_BEFORE_ARITHMETIC);
+  assert(token(&scanner, TIME_BEFORE_ARITHMETIC, "time+1") == TIME_BEFORE_ARITHMETIC);
+  assert(token(&scanner, TIME_BEFORE_ARITHMETIC, "time / 2") == TIME_BEFORE_ARITHMETIC);
+  assert(token(&scanner, TIME_BEFORE_ARITHMETIC, "time % 2") == TIME_BEFORE_ARITHMETIC);
+  const char *const ordinary[] = {
+    "time()", "times + 1", "time => 1", "time}", "time->m", "time++", "time--", "time::f", "time // 1", NULL,
+  };
+  for (unsigned i = 0; ordinary[i]; i++) assert(token(&scanner, TIME_BEFORE_ARITHMETIC, ordinary[i]) == -1);
   assert(token(&scanner, LEADING_SEMICOLON, " \n; $_ => 1 }") == LEADING_SEMICOLON);
   assert(token(&scanner, LEADING_SEMICOLON, " $_ => 1 }") == -1);
   assert(token(&scanner, SUB_AFTER_EXPRESSION, ";") == -1);
@@ -913,6 +922,7 @@ int main(void) {
   assert(switch_word(&restored, "given # c\n($x) {") == -1);
   assert(switch_word(&restored, "default {") == DEFAULT_KEYWORD);
   assert(switch_word(&restored, "default\n{") == -1);
+  assert(token(&restored, TIME_BEFORE_ARITHMETIC, "time\n+ 1") == -1);
   // The parser never asks for the declarator alone: at the start of a
   // statement the heredoc body is valid too. It starts at the newline, after
   // any blanks, and code before it on the same line is scanned as usual.

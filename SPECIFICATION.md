@@ -56,6 +56,51 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   `if (/a/) { 1 }`, and a line `when (/a/) { 1 }` no longer prevents that. See
   the [control cases](test/corpus/control.txt) from "given with when arms and
   a default" on.
+- `++` and `--` take the result of a call as their operand, before or after
+  it, as in `pos($text)--`, `$o->count++`, `++$f->($x)` and `&$code++`. The
+  call has its arguments in parentheses, goes through a reference or
+  `__SUB__`, or is a method call. A bare name is not such an operand, with or
+  without arguments after it: `foo++;`, `&foo++;`, `++foo;` and `++foo $x;`
+  hold an error. Perl accepts these for an lvalue sub, and `foo++;` only for
+  one declared to take no arguments. After a bare name `++` starts an
+  argument, as in `print ++$i;`. See the
+  [expression cases](test/corpus/expression.txt) from "increment and decrement
+  of a call result" on.
+- Some statements read both as a comma list and as a single expression. A bare
+  name before `+`, `-`, `*`, `&` or `[` can be an operand or the name of a
+  call with arguments, so `map +($_ => 1), @list` is one call or a sum
+  followed by a list. In a call without parentheses around its arguments, an
+  argument in parentheses before a binary operator or `?` is the last argument
+  or the first operand, so `push @a, (0) x ($m - 1), $g` is one call with
+  three arguments or a repetition of the call's result followed by a list.
+  Where a statement, or the list of a `return` that starts one, is a single
+  expression in one reading and a comma list in the other, the grammar favors
+  the single expression: `has [qw(a b)] => (is => 'rw');`,
+  `my %h = map +($_ => 1), @list;` and `return map [$_, 1], @list;` are calls.
+  A comma list with no other reading stays a list, as in `$a = 1, $b = 2;`.
+  Perl's grouping depends on the operator or subroutine prototype. For example,
+  `length +$a, $b` leaves `$b` outside the unary builtin in Perl. The grammar
+  can include both arguments in the call. It recognizes unqualified `time`
+  before `+`, `-`, `*`, `/` or `%` as a zero-argument builtin, without checking for a
+  local override. It prefers a binary `and` even if the left operand could
+  take arguments. In `$t = time * 2, 3;` and `$x = elapsed and 1, 3;` the
+  comma belongs to the statement. Perl groups `1, 3` on the right of `and`;
+  the grammar still places the comma outside the logical expression.
+  The preference for a single expression
+  does not resolve all ties, so some trees can change with the grammar. That
+  holds for a list that is a list in both readings, for a list inside
+  parentheses, brackets or the arguments of another call, for the list of a
+  statement modifier and for the list of a `return` that follows an operator
+  such as `or`. At present `return $x, map [$_, 1], @list;` and
+  `my @r = (map [$_, 1], @list);` hold an element of `map`,
+  `print map +($_ => 1), @list;` holds a sum, and
+  `print $_ for map [$_, 1], @list;` holds a call at file level and an element
+  in a block. See the [statement cases](test/corpus/statement.txt) from "calls
+  with a list of arguments after a bare name" on.
+- Applying several edits before reparsing a malformed comma list can give a
+  different recovery tree from a fresh parse. In the two examples in
+  [#48](https://github.com/dekobon/tree-sitter-perl/issues/48), both trees
+  report errors. Undoing the edits restores the original clean tree.
 - Between the statements of a file, `sub` at the start of a line, followed by
   an unqualified name and `{`, `(`, `:` or `;`, starts a declaration even when
   the preceding expression, `return` or `package` lacks a semicolon. This
@@ -77,7 +122,8 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted
   keywords, and between `given` or `when` and its `(` or `default` and its
-  `{`. Longer gaps can change the parse.
+  `{`, and before the arithmetic operator after `time`. Longer gaps can
+  change the parse.
 - A keyword after a minus sign and blanks that is the whole hash subscript,
   as in `$h{- and}`, is a `unary_expression` holding `keywords_in_hash_key`.
   Perl quotes the word only when spaces and tabs alone surround it. The
