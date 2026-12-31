@@ -1679,6 +1679,10 @@ export default grammar({
           ']'
         ),              // square-bracket-delimited character class
         seq('\\', REGEX_ESCAPED_CHAR),
+        // Consume blanks before `#` as pattern text. Otherwise the lexer can
+        // include them in the `#` token and reuse it as a comment opener on
+        // the competing division path, moving the comment's start (#42).
+        token(prec(1, /[ \t\v\f\r\uFEFF\u2060\u200B\u00A0]/)),
         REGEX_CHAR,
         seq(optional('\\'), '#')      // forcing #, so that it doesn't go into perl comments
       ),
