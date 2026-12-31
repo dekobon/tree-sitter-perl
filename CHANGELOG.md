@@ -14,8 +14,9 @@
   loops. Each clause field includes its expressions and separators, as in
   `for (;; $i++, $j++) { ... }`
   ([#44](https://github.com/dekobon/tree-sitter-perl/issues/44)).
-- Keep the comma outside `length +$a, $b` and `abs -$a, $b`. Previously the
-  grammar passed both values to the builtin
+- Keep the comma outside `length +$a, $b` and `abs -$a, $b`, including in
+  hash slices such as `@h{abs -$a, $b}`. Previously the grammar could pass
+  both values to the builtin
   ([#49](https://github.com/dekobon/tree-sitter-perl/issues/49)).
 - Keep spaces and tabs outside a comment after an ambiguous division such as
   `foo / bar` followed by `sub # c` on the next line. Previously, edits to
@@ -65,6 +66,10 @@
   outside the logical expression in `$x = elapsed and 1, 3;`. See
   [SPECIFICATION.md](SPECIFICATION.md) for limits on nested lists and operator
   arity ([#41](https://github.com/dekobon/tree-sitter-perl/issues/41)).
+- Preserve an outer comma after builtin expressions in constant values,
+  scalar and array-length dereferences, interpolated array indices and
+  statements such as `$x = time + 1, $y = 2 if $ok;`. The `value` and
+  `index` fields can include multiple expressions and their separators.
 - Recognize `method m($x) { ... }` and `func qw($x) { ... }` as declarations
   and preserve the following statement. For `s`, `tr` and `y`, a space or
   newline before the block distinguishes a declaration such as

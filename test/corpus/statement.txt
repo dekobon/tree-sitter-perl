@@ -40,6 +40,31 @@ return wantarray;
       (identifier))))
 
 ==================================================
+signed builtin and arithmetic in hash keys
+==================================================
+
+$h{abs -$x};
+$h{foo - $x};
+
+---
+
+(source_file
+  (hash_access_variable_simple
+    hash_variable: (scalar_variable)
+    key: (call_expression_with_spaced_args
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (arguments
+        (unary_expression
+          variable: (scalar_variable)))))
+  (hash_access_variable_simple
+    hash_variable: (scalar_variable)
+    key: (binary_expression
+      variable: (call_expression_with_bareword
+        function_name: (identifier))
+      variable: (scalar_variable))))
+
+==================================================
 calls with a list of arguments after a bare name
 ==================================================
 

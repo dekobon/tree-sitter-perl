@@ -104,6 +104,10 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   different recovery tree from a fresh parse. In the two examples in
   [#48](https://github.com/dekobon/tree-sitter-perl/issues/48), both trees
   report errors. Undoing the edits restores the original clean tree.
+- A comma list before a statement modifier can end with a variable, an
+  arithmetic expression or a completed call, as in `time + 1, f() if $ok;`.
+  A final call with unparenthesized arguments can still require parentheses:
+  write `time + 1, print(1) if $ok;` instead of `time + 1, print 1 if $ok;`.
 - Between the statements of a file, `sub` at the start of a line, followed by
   an unqualified name and `{`, `(`, `:` or `;`, starts a declaration even when
   the preceding expression, `return` or `package` lacks a semicolon. This
@@ -147,9 +151,10 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   from "Escaped double-quoted key in an unbraced interpolated subscript" on
   show both sides.
 - A hash key can contain a call with a single unparenthesized scalar variable
-  as its argument, as in `$h{chr $k}`. This rule does not cover arbitrary
-  arguments: `$h{chr 1}` still requires parentheses around `1`. A bare key
-  such as `$h{chr}` stays an identifier.
+  as its argument, as in `$h{chr $k}`. Signed arguments to `abs` and `length`
+  also work in keys and slices, as in `@h{abs -$x, $y}`. These rules do not
+  cover arbitrary arguments: `$h{chr 1}` still requires parentheses around
+  `1`. A bare key such as `$h{chr}` stays an identifier.
 - A parenthesized argument list after an array or hash subscript can omit
   `->`, as in `$h{k}($y)`. The grammar uses the same subscript rules for
   slices, so it also accepts `@h{k}()`, which Perl rejects.
