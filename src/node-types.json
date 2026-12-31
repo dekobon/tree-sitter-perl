@@ -3814,7 +3814,7 @@
         ]
       },
       "condition": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -3886,6 +3886,10 @@
             "named": true
           },
           {
+            "type": "fat_comma",
+            "named": true
+          },
+          {
             "type": "file_handle",
             "named": true
           },
@@ -3943,6 +3947,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {
@@ -4056,7 +4064,7 @@
         ]
       },
       "incrementor": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -4128,6 +4136,10 @@
             "named": true
           },
           {
+            "type": "fat_comma",
+            "named": true
+          },
+          {
             "type": "file_handle",
             "named": true
           },
@@ -4185,6 +4197,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {
@@ -4298,7 +4314,7 @@
         ]
       },
       "initializer": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -4370,6 +4386,10 @@
             "named": true
           },
           {
+            "type": "fat_comma",
+            "named": true
+          },
+          {
             "type": "file_handle",
             "named": true
           },
@@ -4427,6 +4447,10 @@
           },
           {
             "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "normal_comma",
             "named": true
           },
           {

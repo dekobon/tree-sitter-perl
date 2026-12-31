@@ -636,23 +636,19 @@ export default grammar({
       optional(field('flow', $.continue)),
     ),
 
-    _for_parenthesize: $ => choice(
-      seq(
-        '(',
-        field('initializer', $._expression),
-        $.semi_colon,
-        field('condition', $._expression),
-        $.semi_colon,
-        field('incrementor', $._expression),
-        ')'
-      ),
-      seq(
-        '(',
-        $.semi_colon,
-        $.semi_colon,
-        ')'
-      )
+    _for_parenthesize: $ => seq(
+      '(',
+      optional(field('initializer', $._for_clause)),
+      $.semi_colon,
+      optional(field('condition', $._for_clause)),
+      $.semi_colon,
+      optional(field('incrementor', $._for_clause)),
+      ')',
     ),
+
+    // Share the separator with `for (LIST)` until a semicolon distinguishes
+    // a C-style loop. Each clause keeps its own field across commas.
+    _for_clause: $ => seq($._expression, repeat(seq($._list_separator, $._expression))),
 
     _declaration: $ => choice(
       $.function_definition,
