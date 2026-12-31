@@ -7602,201 +7602,18 @@
       "type": "PREC_LEFT",
       "value": 99,
       "content": {
-        "type": "SEQ",
+        "type": "CHOICE",
         "members": [
           {
-            "type": "CHOICE",
+            "type": "SEQ",
             "members": [
-              {
-                "type": "FIELD",
-                "name": "package_name",
-                "content": {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "SYMBOL",
-                      "name": "identifier"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "package_name"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "string_single_quoted"
-                    },
-                    {
-                      "type": "ALIAS",
-                      "content": {
-                        "type": "STRING",
-                        "value": "__PACKAGE__"
-                      },
-                      "named": true,
-                      "value": "special_literal"
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "object",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "scalar_variable"
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "string",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_interpolatable_string"
-                }
-              },
               {
                 "type": "FIELD",
                 "name": "object_return_value",
                 "content": {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "SYMBOL",
-                      "name": "_variables"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "length_expression"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "array_ref"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "hash_ref"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "_access_variables"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "array"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "call_expression_with_args_with_brackets"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "call_expression_with_variable"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "call_expression_with_bareword"
-                    },
-                    {
-                      "type": "PREC_LEFT",
-                      "value": 100,
-                      "content": {
-                        "type": "SEQ",
-                        "members": [
-                          {
-                            "type": "STRING",
-                            "value": "{"
-                          },
-                          {
-                            "type": "SYMBOL",
-                            "name": "call_expression_with_spaced_args"
-                          },
-                          {
-                            "type": "STRING",
-                            "value": "}"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "call_expression_recursive"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "method_invocation"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "anonymous_function"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "scalar_dereference"
-                    }
-                  ]
+                  "type": "SYMBOL",
+                  "name": "_access_variables"
                 }
-              }
-            ]
-          },
-          {
-            "type": "SYMBOL",
-            "name": "arrow_operator"
-          },
-          {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SEQ",
-                "members": [
-                  {
-                    "type": "CHOICE",
-                    "members": [
-                      {
-                        "type": "SEQ",
-                        "members": [
-                          {
-                            "type": "SYMBOL",
-                            "name": "super"
-                          },
-                          {
-                            "type": "IMMEDIATE_TOKEN",
-                            "content": {
-                              "type": "STRING",
-                              "value": "::"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "type": "BLANK"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "FIELD",
-                    "name": "function_name",
-                    "content": {
-                      "type": "CHOICE",
-                      "members": [
-                        {
-                          "type": "SYMBOL",
-                          "name": "identifier"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "SYMBOL",
-                "name": "special_scalar_variable"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "scalar_variable"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "scalar_dereference"
               },
               {
                 "type": "SYMBOL",
@@ -7805,18 +7622,218 @@
             ]
           },
           {
-            "type": "CHOICE",
+            "type": "SEQ",
             "members": [
               {
-                "type": "FIELD",
-                "name": "args",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "parenthesized_argument"
-                }
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "FIELD",
+                    "name": "package_name",
+                    "content": {
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "SYMBOL",
+                          "name": "identifier"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "package_name"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "string_single_quoted"
+                        },
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "STRING",
+                            "value": "__PACKAGE__"
+                          },
+                          "named": true,
+                          "value": "special_literal"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "object",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "scalar_variable"
+                    }
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "string",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_interpolatable_string"
+                    }
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "object_return_value",
+                    "content": {
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "SYMBOL",
+                          "name": "_variables"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "length_expression"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "array_ref"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "hash_ref"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "_access_variables"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "array"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "call_expression_with_args_with_brackets"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "call_expression_with_variable"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "call_expression_with_bareword"
+                        },
+                        {
+                          "type": "PREC_LEFT",
+                          "value": 100,
+                          "content": {
+                            "type": "SEQ",
+                            "members": [
+                              {
+                                "type": "STRING",
+                                "value": "{"
+                              },
+                              {
+                                "type": "SYMBOL",
+                                "name": "call_expression_with_spaced_args"
+                              },
+                              {
+                                "type": "STRING",
+                                "value": "}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "call_expression_recursive"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "method_invocation"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "anonymous_function"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "scalar_dereference"
+                        }
+                      ]
+                    }
+                  }
+                ]
               },
               {
-                "type": "BLANK"
+                "type": "SYMBOL",
+                "name": "arrow_operator"
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "SEQ",
+                            "members": [
+                              {
+                                "type": "SYMBOL",
+                                "name": "super"
+                              },
+                              {
+                                "type": "IMMEDIATE_TOKEN",
+                                "content": {
+                                  "type": "STRING",
+                                  "value": "::"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "BLANK"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "FIELD",
+                        "name": "function_name",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "identifier"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "special_scalar_variable"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "scalar_variable"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "scalar_dereference"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "array"
+                  }
+                ]
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "FIELD",
+                    "name": "args",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "parenthesized_argument"
+                    }
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               }
             ]
           }

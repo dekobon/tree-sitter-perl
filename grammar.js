@@ -1403,34 +1403,35 @@ export default grammar({
 
     _and_before_sub: $ => prec.left(PRECEDENCE.LOWEST, /&/),
 
-    method_invocation: $ => prec.left(PRECEDENCE.ARROW_OPERATOR, seq(
-      choice(
-        field('package_name', choice(
-          $.identifier,
-          $.package_name,
-          $.string_single_quoted,
-          alias('__PACKAGE__', $.special_literal),
-        )),
-        field('object', $.scalar_variable),
-        field('string', $._interpolatable_string),
-        field('object_return_value', getLValueRules($)),
-      ),
-      $.arrow_operator,
-      choice(
-        seq(
-          optional(seq($.super, token.immediate('::'))),
-          field('function_name', choice(
+    method_invocation: $ => prec.left(PRECEDENCE.ARROW_OPERATOR, choice(
+      // Perl permits an implicit arrow after a subscript: $h{k}($y).
+      // Keep the same array child as in $h{k}->($y).
+      seq(field('object_return_value', $._access_variables), $.array),
+      seq(
+        choice(
+          field('package_name', choice(
             $.identifier,
+            $.package_name,
+            $.string_single_quoted,
+            alias('__PACKAGE__', $.special_literal),
           )),
+          field('object', $.scalar_variable),
+          field('string', $._interpolatable_string),
+          field('object_return_value', getLValueRules($)),
         ),
-        $.special_scalar_variable,
-        $.scalar_variable,
-        $.scalar_dereference,
-        $.array, // for passing it to the previous item in the chain
+        $.arrow_operator,
+        choice(
+          seq(
+            optional(seq($.super, token.immediate('::'))),
+            field('function_name', $.identifier),
+          ),
+          $.special_scalar_variable,
+          $.scalar_variable,
+          $.scalar_dereference,
+          $.array, // for passing it to the previous item in the chain
+        ),
+        optional(field('args', $.parenthesized_argument)),
       ),
-      // anything with bracket is higher precedence.
-      // so args without brackets is lower precedence.
-      optional(field('args', $.parenthesized_argument)),
     )),
 
     _argument_choice: $ => prec(PRECEDENCE.COMMA_OPERATORS, choice(
