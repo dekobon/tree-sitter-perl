@@ -70,6 +70,7 @@ export default grammar({
   conflicts: $ => [
 
     [$._auto_increment_decrement],
+    [$._auto_increment_decrement, $._incremented_call],
     
     [$._range_exp],
     [$._class_instance_exp],
@@ -1418,6 +1419,7 @@ export default grammar({
           field('object', $.scalar_variable),
           field('string', $._interpolatable_string),
           field('object_return_value', getLValueRules($)),
+          field('object_return_value', alias($._incremented_call, $.unary_expression)),
         ),
         $.arrow_operator,
         choice(
@@ -1432,6 +1434,13 @@ export default grammar({
         ),
         optional(field('args', $.parenthesized_argument)),
       ),
+    )),
+
+    // Keep the postfix reading available for a following arrow without
+    // admitting every unary expression as a receiver.
+    _incremented_call: $ => prec.left(PRECEDENCE.AUTO_INCREMENT_DECREMENT, seq(
+      field('variable', $.method_invocation),
+      field('operator', choice('++', '--')),
     )),
 
     _argument_choice: $ => prec(PRECEDENCE.COMMA_OPERATORS, choice(

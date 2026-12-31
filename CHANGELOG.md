@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Allow a method call on the result of a postfix increment or decrement,
+  as in `$o->m++->n` ([#46](https://github.com/dekobon/tree-sitter-perl/issues/46)).
 - Parse calls through elements such as `$x->[0]($y)` and `$h{k}($y)` as
   `method_invocation`, with the same receiver and argument list as a call
   with an explicit arrow ([#45](https://github.com/dekobon/tree-sitter-perl/issues/45)).

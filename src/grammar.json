@@ -7754,6 +7754,19 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "object_return_value",
+                    "content": {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_incremented_call"
+                      },
+                      "named": true,
+                      "value": "unary_expression"
+                    }
                   }
                 ]
               },
@@ -7836,6 +7849,40 @@
                 ]
               }
             ]
+          }
+        ]
+      }
+    },
+    "_incremented_call": {
+      "type": "PREC_LEFT",
+      "value": 81,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "variable",
+            "content": {
+              "type": "SYMBOL",
+              "name": "method_invocation"
+            }
+          },
+          {
+            "type": "FIELD",
+            "name": "operator",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "++"
+                },
+                {
+                  "type": "STRING",
+                  "value": "--"
+                }
+              ]
+            }
           }
         ]
       }
@@ -13586,6 +13633,10 @@
   "conflicts": [
     [
       "_auto_increment_decrement"
+    ],
+    [
+      "_auto_increment_decrement",
+      "_incremented_call"
     ],
     [
       "_range_exp"
