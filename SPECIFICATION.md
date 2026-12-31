@@ -63,7 +63,9 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   `++foo $x;`. The grammar accepts `&foo++;` but reads `++` after a plain
   name as the start of an argument, as in `print ++$i;`. Thus `foo++;` holds
   an error even though Perl accepts it for an lvalue sub declared to take no
-  arguments. See the
+  arguments. An arrow can follow an incremented method result, as in
+  `$o->m++->n`. Other receivers such as `$x++->n` and `pos($text)++->n`
+  still require parentheses around the increment in this grammar. See the
   [expression cases](test/corpus/expression.txt) from "increment and decrement
   of a call result" on.
 - Some statements read both as a comma list and as a single expression. A bare
@@ -144,6 +146,10 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   string, as in Perl. The [interpolation cases](test/corpus/interpolation.txt)
   from "Escaped double-quoted key in an unbraced interpolated subscript" on
   show both sides.
+- A hash key can contain a call with a single unparenthesized scalar variable
+  as its argument, as in `$h{chr $k}`. This rule does not cover arbitrary
+  arguments: `$h{chr 1}` still requires parentheses around `1`. A bare key
+  such as `$h{chr}` stays an identifier.
 - A parenthesized argument list after an array or hash subscript can omit
   `->`, as in `$h{k}($y)`. The grammar uses the same subscript rules for
   slices, so it also accepts `@h{k}()`, which Perl rejects.
