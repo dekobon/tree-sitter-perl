@@ -1273,6 +1273,31 @@ fn compare(actual: tree_sitter::Node, expected: tree_sitter::Node) {
 }
 
 #[test]
+fn method_after_postfix_increment() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for op in ["++", "--"] {
+        let source = format!("$o->m{op}->n;\n");
+        let tree = parser.parse(&source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let call = root.named_child(0).unwrap();
+        assert_eq!(call.kind(), "method_invocation");
+        let object = call.child_by_field_name("object_return_value").unwrap();
+        assert_eq!(object.kind(), "unary_expression");
+        assert_eq!(object.child_by_field_name("operator").unwrap().kind(), op);
+        assert_eq!(
+            object.child_by_field_name("variable").unwrap().kind(),
+            "method_invocation"
+        );
+        check_replacement(&source, "->n", "");
+        check_replacement(&source, op, "");
+    }
+}
+
+#[test]
 fn calls_through_elements() {
     let mut parser = Parser::new();
     parser
