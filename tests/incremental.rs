@@ -87,6 +87,37 @@ fn edit_autoquoted_keys() {
 }
 
 #[test]
+fn scalar_argument_in_hash_key() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (source, kind) in [
+        ("$h{chr $k};", "call_expression_with_spaced_args"),
+        ("$r->{lc $k};", "call_expression_with_spaced_args"),
+        ("$h{chr};", "identifier"),
+        ("$h{chr($k)};", "call_expression_with_args_with_brackets"),
+        ("$h{foo + 1};", "binary_expression"),
+    ] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        let key = root
+            .named_child(0)
+            .unwrap()
+            .child_by_field_name("key")
+            .unwrap();
+        assert_eq!(key.kind(), kind, "{}", source);
+        if kind == "call_expression_with_spaced_args" {
+            let args = key.child_by_field_name("args").unwrap();
+            assert_eq!(args.kind(), "arguments");
+            assert_eq!(args.named_child(0).unwrap().kind(), "scalar_variable");
+        }
+    }
+    check_replacement("$h{chr $k};\n", " $k", "");
+}
+
+#[test]
 fn signed_keyword_key_keeps_its_fields() {
     let mut parser = Parser::new();
     parser

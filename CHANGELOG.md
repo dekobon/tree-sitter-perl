@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Accept a spaced call with a scalar variable as a hash key, as in
+  `$h{chr $k}`. Keep `$h{chr}` as a bare key
+  ([#43](https://github.com/dekobon/tree-sitter-perl/issues/43)).
 - Accept omitted clauses and comma-separated expressions in C-style `for`
   loops. Each clause field includes its expressions and separators, as in
   `for (;; $i++, $j++) { ... }`
