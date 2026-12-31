@@ -10677,6 +10677,32 @@
         ]
       }
     },
+    "_key_argument": {
+      "type": "SYMBOL",
+      "name": "scalar_variable"
+    },
+    "key_call": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "call_expression_with_bareword"
+        },
+        {
+          "type": "FIELD",
+          "name": "args",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_key_argument"
+            },
+            "named": true,
+            "value": "arguments"
+          }
+        }
+      ]
+    },
     "_hash_keys": {
       "type": "PREC_LEFT",
       "value": 63,
@@ -10750,6 +10776,15 @@
               {
                 "type": "SYMBOL",
                 "name": "call_expression_with_args_with_brackets"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "key_call"
+                },
+                "named": true,
+                "value": "call_expression_with_spaced_args"
               },
               {
                 "type": "SYMBOL",
@@ -10861,6 +10896,15 @@
                     {
                       "type": "SYMBOL",
                       "name": "call_expression_with_args_with_brackets"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "key_call"
+                      },
+                      "named": true,
+                      "value": "call_expression_with_spaced_args"
                     },
                     {
                       "type": "SYMBOL",
@@ -10992,6 +11036,15 @@
                     "name": "call_expression_with_args_with_brackets"
                   },
                   {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "key_call"
+                    },
+                    "named": true,
+                    "value": "call_expression_with_spaced_args"
+                  },
+                  {
                     "type": "SYMBOL",
                     "name": "_variables"
                   },
@@ -11110,6 +11163,15 @@
                         {
                           "type": "SYMBOL",
                           "name": "call_expression_with_args_with_brackets"
+                        },
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "key_call"
+                          },
+                          "named": true,
+                          "value": "call_expression_with_spaced_args"
                         },
                         {
                           "type": "SYMBOL",

@@ -1846,6 +1846,15 @@ export default grammar({
       ),
     )),
 
+    // A scalar argument distinguishes `$h{chr $k}` from the key `$h{chr}`.
+    // Allowing arbitrary spaced arguments here also turns `$h{foo + 1}`
+    // into a call and can make a heredoc body parse as code.
+    _key_argument: $ => $.scalar_variable,
+    key_call: $ => seq(
+      $.call_expression_with_bareword,
+      field('args', alias($._key_argument, $.arguments)),
+    ),
+
     _hash_keys: $ => hashKeyList($, getHashKeyValues($)),
     _quoted_hash_keys: $ => hashKeyList($, choice(getHashKeyValues($), $._quoted_subscript)),
 
@@ -2206,7 +2215,7 @@ function getHashKeyValues($) {
     $.array,
     $.word_list_qw,
     $.call_expression_with_args_with_brackets,
-    // $.call_expression_with_spaced_args,
+    alias($.key_call, $.call_expression_with_spaced_args),
     $._variables,
     $._string,
     $.binary_expression,

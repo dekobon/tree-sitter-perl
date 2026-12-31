@@ -572,6 +572,10 @@
             "named": true
           },
           {
+            "type": "call_expression_with_spaced_args",
+            "named": true
+          },
+          {
             "type": "dash_bareword",
             "named": true
           },
@@ -5336,6 +5340,10 @@
             "named": true
           },
           {
+            "type": "call_expression_with_spaced_args",
+            "named": true
+          },
+          {
             "type": "dash_bareword",
             "named": true
           },
@@ -5830,6 +5838,10 @@
             "named": true
           },
           {
+            "type": "call_expression_with_spaced_args",
+            "named": true
+          },
+          {
             "type": "dash_bareword",
             "named": true
           },
@@ -6023,6 +6035,10 @@
           },
           {
             "type": "call_expression_with_args_with_brackets",
+            "named": true
+          },
+          {
+            "type": "call_expression_with_spaced_args",
             "named": true
           },
           {
