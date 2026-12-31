@@ -7,7 +7,8 @@ partial edits and full parses. Verify query captures against the installed
 Python package. Avoid broad formatting changes in generated diffs.
 
 Run `python3 scripts/validate.py`, `git diff --check` and the relevant
-binding checks. When generated files drift, CI uploads a `parser.patch` for
+binding checks. See [validation by change type](docs/validation.md).
+When generated files drift, CI uploads a `parser.patch` for
 review. Regenerate locally before committing. Keep fork package identities
 out of the generated grammar symbol and Tree-sitter scope.
 
