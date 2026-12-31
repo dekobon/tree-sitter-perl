@@ -11,7 +11,8 @@
 (call_expression_with_bareword function_name: (identifier) @function.call)
 (package_name) @module
 [(scope) "package" "use" "no" "return" "if" "elsif"
- "else" "unless" "while" "until" "next" "last" "redo"] @keyword
+ "else" "unless" "while" "until" "next" "last" "redo"
+ "given" "when" "default"] @keyword
 (special_block "sub" @keyword)
 (function_definition "sub" @keyword)
 (anonymous_function "sub" @keyword)

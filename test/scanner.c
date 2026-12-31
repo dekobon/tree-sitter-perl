@@ -254,6 +254,131 @@ static void test_declarator_keyword(Scanner *scanner) {
   assert(word.marked == word.end - strlen(" foo {") && word.current == word.end - 1);
 }
 
+// `given`, `when` and `default` start a statement of the switch feature only
+// before their block, which follows a `(...)` for `given` and `when`.
+// Where a statement can start the parser asks for the three switch words
+// together.
+static int switch_token(Scanner *scanner, const void *text, size_t length) {
+  const bool valid[EXTERNAL_TOKEN_COUNT] = {
+    [GIVEN_KEYWORD] = true, [WHEN_KEYWORD] = true, [DEFAULT_KEYWORD] = true,
+  };
+  Input lexer_input = input(text, length);
+  return scan(scanner, &lexer_input.lexer, valid) ? lexer_input.lexer.result_symbol : -1;
+}
+
+static int switch_word(Scanner *scanner, const char *text) {
+  return switch_token(scanner, text, strlen(text));
+}
+
+// `given` and `when` are claimed before `(`, and `default` before `{`. The
+// parser tells a statement from a call, so both start with the same token.
+static void test_switch_keywords(Scanner *scanner) {
+  const int given = GIVEN_KEYWORD, when = WHEN_KEYWORD, fallback = DEFAULT_KEYWORD;
+  assert(switch_word(scanner, "given ($x) {") == given);
+  assert(switch_word(scanner, "  given($x){") == given);
+  assert(switch_word(scanner, "given # c {\n (") == given);
+  assert(switch_word(scanner, "when (1) { 1 }") == when);
+  assert(switch_word(scanner, "default { 1 }") == fallback);
+  assert(switch_word(scanner, "default{") == fallback);
+  assert(switch_word(scanner, "default # c (\n {") == fallback);
+  // The scanner reads no further than the `(`, so it also claims the name
+  // of a call. The parser tells the call from the statement.
+  assert(switch_word(scanner, "when(1);") == when);
+  assert(switch_word(scanner, "when (") == when);
+  // Without the `(` or the `{` the word is a name: a key, a label, a
+  // package or part of a longer word.
+  assert(switch_word(scanner, "given $x {") == -1);
+  assert(switch_word(scanner, "given { 1 }") == -1);
+  assert(switch_word(scanner, "given => (1)") == -1);
+  assert(switch_word(scanner, "given: (1)") == -1);
+  assert(switch_word(scanner, "given;") == -1);
+  assert(switch_word(scanner, "given") == -1);
+  assert(switch_word(scanner, "given::up($x) {") == -1);
+  assert(switch_word(scanner, "givens ($x) {") == -1);
+  assert(switch_word(scanner, "when $x;") == -1);
+  assert(switch_word(scanner, "when 1 { 1 }") == -1);
+  assert(switch_word(scanner, "when { 1 }") == -1);
+  assert(switch_word(scanner, "whenever (1) {") == -1);
+  assert(switch_word(scanner, "default(1) {") == -1);
+  assert(switch_word(scanner, "default => { a => 1 }") == -1);
+  assert(switch_word(scanner, "default: { 1 }") == -1);
+  assert(switch_word(scanner, "default;") == -1);
+  assert(switch_word(scanner, "default") == -1);
+  assert(switch_word(scanner, "defaults {") == -1);
+  assert(switch_word(scanner, "default::value {") == -1);
+  // In an argument list the grammar accepts `given` and `when` as the name
+  // of a call, and `default` not at all. Nothing is claimed there, so that
+  // `foo when ($x);` keeps its modifier.
+  assert(token(scanner, when, "when ($x);") == -1);
+  assert(token(scanner, given, "given ($x) {") == -1);
+  const bool argument[EXTERNAL_TOKEN_COUNT] = {[GIVEN_KEYWORD] = true, [WHEN_KEYWORD] = true};
+  Input modifier = input("when ($x);", 10);
+  assert(!scan(scanner, &modifier.lexer, argument));
+  // Each word is claimed only as its own token.
+  assert(token(scanner, fallback, "default {") == fallback);
+  assert(token(scanner, fallback, "given ($x) {") == -1);
+  assert(token(scanner, fallback, "when (1) {") == -1);
+  // Blanks are the grammar's extras, and an embedded NUL is not one.
+  assert(switch_word(scanner, "\xC2\xA0when\xC2\xA0\xE2\x80\x8B(1) {") == when);
+  assert(switch_word(scanner, "default\xE3\x80\x80{") == -1);
+  assert(switch_token(scanner, "default\0{", 9) == -1);
+  assert(switch_token(scanner, "when\0(1)", 8) == -1);
+
+  // The gap before the `(` or the `{` is bounded, and a comment spends the
+  // budget as blanks do.
+  static char text[SIGNATURE_LOOKAHEAD + 16] = "when";
+  memset(text + 4, ' ', SIGNATURE_LOOKAHEAD);
+  strcpy(text + 4 + SIGNATURE_LOOKAHEAD, "(1)");
+  assert(switch_word(scanner, text) == when);
+  memset(text + 4, ' ', SIGNATURE_LOOKAHEAD + 1);
+  strcpy(text + 5 + SIGNATURE_LOOKAHEAD, "(1)");
+  assert(switch_word(scanner, text) == -1);
+  static char open[2 * SIGNATURE_LOOKAHEAD];
+  const char *const starts[] = {"when # ", "given # ", "default # ", NULL};
+  for (unsigned i = 0; starts[i]; i++) {
+    memset(open, 'c', sizeof(open) - 1);
+    memcpy(open, starts[i], strlen(starts[i]));
+    const bool valid[EXTERNAL_TOKEN_COUNT] = {
+      [GIVEN_KEYWORD] = true, [WHEN_KEYWORD] = true, [DEFAULT_KEYWORD] = true,
+    };
+    Input comment = input(open, strlen(open));
+    assert(!scan(scanner, &comment.lexer, valid));
+    assert((size_t)((const char *)comment.current - open) <= strlen("default") + SIGNATURE_LOOKAHEAD + 1);
+  }
+
+  // The tokens do not displace an autoquoted keyword or each other.
+  const bool statement[EXTERNAL_TOKEN_COUNT] = {
+    [GIVEN_KEYWORD] = true, [WHEN_KEYWORD] = true, [DEFAULT_KEYWORD] = true,
+    [DECLARATOR_KEYWORD] = true, [KEYWORD_BEFORE_COMMA] = true,
+  };
+  Input key = input("for => 1", 8);
+  assert(scan(scanner, &key.lexer, statement) && key.lexer.result_symbol == KEYWORD_BEFORE_COMMA);
+  Input declared = input("method when { 1 }", 17);
+  assert(scan(scanner, &declared.lexer, statement) && declared.lexer.result_symbol == DECLARATOR_KEYWORD);
+  Input pair = input("default => 1", 12);
+  assert(!scan(scanner, &pair.lexer, statement));
+  Input arm = input("when (1) { 1 }", 14);
+  assert(scan(scanner, &arm.lexer, statement) && arm.lexer.result_symbol == WHEN_KEYWORD);
+  // The token is the keyword alone, and the lookahead stops at the `(`.
+  assert(arm.marked == arm.end - strlen(" (1) { 1 }") && arm.current == arm.end - strlen("(1) { 1 }"));
+  Input last = input("default {", 9);
+  assert(scan(scanner, &last.lexer, statement) && last.lexer.result_symbol == DEFAULT_KEYWORD);
+  assert(last.marked == last.end - strlen(" {"));
+  // The marker after the list reads nothing, whatever follows the `)`, and
+  // is not returned while the parser recovers from an error.
+  const bool marker[EXTERNAL_TOKEN_COUNT] = {[SWITCH_LIST_END] = true};
+  const char *const after[] = {" { 1 }", "{", ";", " or die;", "\n# c\n{", "", "\n=pod\n\n=cut\n{"};
+  for (size_t i = 0; i < sizeof after / sizeof *after; i++) {
+    Input rest = input(after[i], strlen(after[i]));
+    assert(scan(scanner, &rest.lexer, marker) && rest.lexer.result_symbol == SWITCH_LIST_END);
+    assert(rest.current == (const unsigned char *)after[i] && rest.marked == NULL);
+  }
+  bool recovery[EXTERNAL_TOKEN_COUNT];
+  memset(recovery, true, sizeof recovery);
+  Input broken = input(" { 1 }", 6);
+  assert(!scan(scanner, &broken.lexer, recovery));
+}
+
 static void test_before_comma_and_sub(Scanner *scanner) {
   const int boundary = BEFORE_COMMA_AND_SUB;
   const char text[] = ", # comment\n  sub after { 2 }";
@@ -628,6 +753,7 @@ int main(void) {
   test_declarator_keyword(&scanner);
   test_sub_after_expression(&scanner);
   test_before_comma_and_sub(&scanner);
+  test_switch_keywords(&scanner);
   assert(token(&scanner, LEADING_SEMICOLON, " \n; $_ => 1 }") == LEADING_SEMICOLON);
   assert(token(&scanner, LEADING_SEMICOLON, " $_ => 1 }") == -1);
   assert(token(&scanner, SUB_AFTER_EXPRESSION, ";") == -1);
@@ -782,6 +908,11 @@ int main(void) {
   assert(token(&restored, DECLARATOR_KEYWORD, "method foo {") == DECLARATOR_KEYWORD);
   assert(token(&restored, DECLARATOR_KEYWORD, "method foo\n{") == -1);
   assert(token(&restored, DECLARATOR_KEYWORD, "method foo('\\\n') {") == -1);
+  assert(switch_word(&restored, "when (1) {") == WHEN_KEYWORD);
+  assert(switch_word(&restored, "when\n(1) {") == -1);
+  assert(switch_word(&restored, "given # c\n($x) {") == -1);
+  assert(switch_word(&restored, "default {") == DEFAULT_KEYWORD);
+  assert(switch_word(&restored, "default\n{") == -1);
   // The parser never asks for the declarator alone: at the start of a
   // statement the heredoc body is valid too. It starts at the newline, after
   // any blanks, and code before it on the same line is scanned as usual.

@@ -59,3 +59,15 @@ $x = 1 if $y
 sub after_modifier { 3 }
 # <- keyword
 #   ^ function
+
+given ($x) {
+# <- keyword
+    when (1) { 1 }
+#   ^ keyword
+    default { 2 }
+#   ^ keyword
+}
+print 1 when $x;
+#       ^ keyword
+default(1);
+# <- function.call

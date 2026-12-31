@@ -23,6 +23,39 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   declaration only with a blank before the block; `method y($x){ ... }`
   is a syntax error. See the [subroutine cases](test/corpus/subroutine.txt)
   for examples of both forms.
+- `given`, `when` and `default` start a statement of the
+  [switch feature](https://perldoc.perl.org/perlsyn#Switch-Statements):
+  `given (EXPR) { ... }`, `when (EXPR) { ... }` and `default { ... }`. The
+  grammar does not track whether the feature is enabled. At the start of a
+  statement it reads `given` or `when` before `(` both as a statement and as a
+  call, and the block after the matching `)` decides. With that block the word
+  starts a statement. Braces after the list are not read as its subscript
+  here, as they are in `foo (1) {a}`, so `when (1) {a}->[0];` holds an error,
+  as it does for Perl. Without that block the word names a call, as in
+  `given($x);`, `when(1) or die;` and a call whose arguments hold a
+  `sub { ... }` with blocks of its own. Its arguments are read as those of the
+  same call under another name, with these exceptions. A comment between the
+  `)` and the rest of the statement can change the reading of arguments that
+  read two ways, as in `when($x * SIZE - 1, 2) # c` before `or die;`. Error
+  recovery can differ from that of a call under another name. A list that is
+  not closed is recovered as it is after `if`, and the error can take in the
+  statements that follow. Where the list is closed and neither a block nor the
+  rest of a call follows it, as in `given ($x)` before `print 2;`, the error
+  covers the word and the list instead of the list alone. The words remain
+  identifiers in `default(1)`, `default => 1`, `$h{default}`, `default: { ... }`,
+  `sub default { ... }` and `my $x = when(1);`. The grammar reads `when` as
+  a modifier in both `print 1 when ($x);` and `return when(1);`, even when
+  the latter calls a sub named `when` with the switch feature disabled.
+  Like Perl, the grammar accepts
+  `when` and `default` in any block and at file scope. Unlike Perl, it reads a
+  call that passes a block or a hash to a sub named `default`, as in
+  `default { a => 1 };`, as a `default_statement` at the start of a statement,
+  and it does not recognize `CORE::given` and its siblings. Lines of these
+  forms in the body of a heredoc stay in the body. A body that parses as Perl
+  and holds a pattern was read as code before, as with a line
+  `if (/a/) { 1 }`, and a line `when (/a/) { 1 }` no longer prevents that. See
+  the [control cases](test/corpus/control.txt) from "given with when arms and
+  a default" on.
 - Between the statements of a file, `sub` at the start of a line, followed by
   an unqualified name and `{`, `(`, `:` or `;`, starts a declaration even when
   the preceding expression, `return` or `package` lacks a semicolon. This
@@ -43,7 +76,8 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
 - To avoid repeatedly scanning the rest of a file, declaration lookahead
   stops after 4,096 characters, excluding the name. The same limit applies
   to blanks and comments before `=>` or `}` when recognizing autoquoted
-  keywords. Longer gaps can change the parse.
+  keywords, and between `given` or `when` and its `(` or `default` and its
+  `{`. Longer gaps can change the parse.
 - A keyword after a minus sign and blanks that is the whole hash subscript,
   as in `$h{- and}`, is a `unary_expression` holding `keywords_in_hash_key`.
   Perl quotes the word only when spaces and tabs alone surround it. The

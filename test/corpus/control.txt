@@ -462,3 +462,588 @@ foreach (@array) {
     (block)
   )
 )
+
+=================================================
+given with when arms and a default
+=================================================
+
+use feature 'switch';
+given ($x) {
+    when (1) { print 1; }
+    when ($_ > 2) { print 2; }
+    default { print 0; }
+}
+
+---
+
+(source_file
+  (use_no_feature_statement
+    (string_single_quoted))
+  (given_statement
+    value: (array
+      (scalar_variable))
+    body: (block
+      (when_statement
+        condition: (array
+          (integer))
+        body: (block
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (arguments
+              (integer)))))
+      (when_statement
+        condition: (array
+          (binary_expression
+            variable: (special_scalar_variable)
+            (integer)))
+        body: (block
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (arguments
+              (integer)))))
+      (default_statement
+        body: (block
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (arguments
+              (integer))))))))
+
+=================================================
+given, when and default as ordinary names
+=================================================
+
+given($x);
+when(1);
+default(1);
+my %h = (default => 1, when => 2, given => 3);
+$h{default} = $h{when} + $h{given};
+$o->default->given(1)->when;
+sub default { 1 }
+default: { 1 }
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (scalar_variable)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (integer)))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (integer)))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (hash_variable))
+    variable: (array
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)
+      (normal_comma)
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (integer)))
+  (binary_expression
+    variable: (hash_access_variable_simple
+      hash_variable: (scalar_variable)
+      key: (identifier))
+    variable: (binary_expression
+      variable: (hash_access_variable_simple
+        hash_variable: (scalar_variable)
+        key: (identifier))
+      variable: (hash_access_variable_simple
+        hash_variable: (scalar_variable)
+        key: (identifier))))
+  (method_invocation
+    object_return_value: (method_invocation
+      object_return_value: (method_invocation
+        object_return_value: (scalar_variable)
+        (arrow_operator)
+        function_name: (identifier))
+      (arrow_operator)
+      function_name: (identifier)
+      args: (parenthesized_argument
+        (arguments
+          (integer))))
+    (arrow_operator)
+    function_name: (identifier))
+  (function_definition
+    name: (identifier)
+    body: (block
+      (integer)))
+  (standalone_block
+    (label
+      label: (identifier))
+    (block
+      (integer))))
+
+=================================================
+when and default in a foreach loop
+=================================================
+
+for (@lines) {
+    when (/^\s*\(/) { next }
+    when (/don't/) { $n++; continue }
+    print "three" when (3);
+    default { last }
+}
+
+---
+
+(source_file
+  (for_statement_2
+    (array
+      (array_variable))
+    body: (block
+      (when_statement
+        condition: (array
+          (pattern_matcher
+            (regex_pattern_content)))
+        body: (block
+          (loop_control_statement
+            (loop_control_keyword))))
+      (when_statement
+        condition: (array
+          (pattern_matcher
+            (regex_pattern_content)))
+        body: (block
+          (unary_expression
+            variable: (scalar_variable))
+          (call_expression_with_bareword
+            function_name: (identifier))))
+      (single_line_statement
+        (call_expression_with_spaced_args
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (arguments
+            (string_double_quoted)))
+        (when_simple_statement
+          condition: (arguments
+            (array
+              (integer)))))
+      (default_statement
+        body: (block
+          (loop_control_statement
+            (loop_control_keyword)))))))
+
+=================================================
+nested given with comments and line breaks
+=================================================
+
+given # topic
+  (my $v = f())
+{
+    when ([1, 2]) {
+        given ($v) { default { 1 } }
+    }
+    default
+    { 2 }
+}
+when(1){1}default{2}
+
+---
+
+(source_file
+  (given_statement
+    (comments)
+    value: (array
+      (binary_expression
+        variable: (variable_declaration
+          (scope)
+          variable_name: (scalar_variable))
+        variable: (call_expression_with_args_with_brackets
+          (call_expression_with_bareword
+            function_name: (identifier))
+          args: (array))))
+    body: (block
+      (when_statement
+        condition: (array
+          (array_ref
+            (integer)
+            (normal_comma)
+            (integer)))
+        body: (block
+          (given_statement
+            value: (array
+              (scalar_variable))
+            body: (block
+              (default_statement
+                body: (block
+                  (integer)))))))
+      (default_statement
+        body: (block
+          (integer)))))
+  (when_statement
+    condition: (array
+      (integer))
+    body: (block
+      (integer)))
+  (default_statement
+    body: (block
+      (integer))))
+
+=================================================
+given, when and default without blanks
+=================================================
+
+given($x){when("a)"){1}default{2}}
+
+---
+
+(source_file
+  (given_statement
+    value: (array
+      (scalar_variable))
+    body: (block
+      (when_statement
+        condition: (array
+          (string_double_quoted))
+        body: (block
+          (integer)))
+      (default_statement
+        body: (block
+          (integer))))))
+
+=================================================
+labels and keys named like switch keywords
+=================================================
+
+for (1) { default: default { print 1 } }
+given: given ($x) { default { 1 } }
+my %h = (default # key
+  => { when => 1 });
+
+---
+
+(source_file
+  (for_statement_2
+    (array
+      (integer))
+    body: (block
+      (label
+        label: (identifier))
+      (default_statement
+        body: (block
+          (call_expression_with_spaced_args
+            (call_expression_with_bareword
+              function_name: (identifier))
+            args: (arguments
+              (integer)))))))
+  (label
+    label: (identifier))
+  (given_statement
+    value: (array
+      (scalar_variable))
+    body: (block
+      (default_statement
+        body: (block
+          (integer)))))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (hash_variable))
+    variable: (array
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (comments)
+      (fat_comma)
+      (hash_ref
+        (call_expression_with_bareword
+          function_name: (identifier))
+        (fat_comma)
+        (integer)))))
+
+=================================================
+calls of when and given before another block
+=================================================
+
+when(split /,/, $x);
+if ($y =~ /foo/) { print 1 }
+given($x, re=>qr/^x/m);
+if (defined($y)) { print 2 }
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (arguments
+          (pattern_matcher
+            (regex_pattern_content))
+          (normal_comma)
+          (scalar_variable)))))
+  (if_statement
+    condition: (array
+      (binary_expression
+        variable: (scalar_variable)
+        variable: (pattern_matcher
+          (regex_pattern_content))))
+    consequence: (block
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (arguments
+          (integer)))))
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (scalar_variable)
+      (normal_comma)
+      (call_expression_with_bareword
+        function_name: (identifier))
+      (fat_comma)
+      (regex_pattern_qr
+        (start_delimiter)
+        (regex_pattern_content)
+        (end_delimiter)
+        (regex_option))))
+  (if_statement
+    condition: (array
+      (call_expression_with_args_with_brackets
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (array
+          (scalar_variable))))
+    consequence: (block
+      (call_expression_with_spaced_args
+        (call_expression_with_bareword
+          function_name: (identifier))
+        args: (arguments
+          (integer))))))
+
+=================================================
+when conditions with a division, a long pattern and quoted punctuation
+=================================================
+
+for ($x) {
+    when (time / 60 > $x) { 1 }
+    when (/a
+        b/x) { 2 }
+    when (/\);/) { 3 }
+    when ($y eq ';' or $y eq ')') { 4 }
+}
+
+---
+
+(source_file
+  (for_statement_2
+    (array
+      (scalar_variable))
+    body: (block
+      (when_statement
+        condition: (array
+          (binary_expression
+            variable: (binary_expression
+              variable: (package_name
+                (identifier))
+              variable: (integer))
+            (scalar_variable)))
+        body: (block
+          (integer)))
+      (when_statement
+        condition: (array
+          (pattern_matcher
+            (regex_pattern_content)
+            (regex_option)))
+        body: (block
+          (integer)))
+      (when_statement
+        condition: (array
+          (pattern_matcher
+            (regex_pattern_content)))
+        body: (block
+          (integer)))
+      (when_statement
+        condition: (array
+          (binary_expression
+            variable: (binary_expression
+              variable: (scalar_variable)
+              (string_single_quoted))
+            variable: (binary_expression
+              variable: (scalar_variable)
+              (string_single_quoted))))
+        body: (block
+          (integer))))))
+
+=================================================
+a call of given with a block argument and when as a modifier
+=================================================
+
+given("a header line", sub {
+    for (@lines) {
+        if (/^#/) { next }
+        /^(\w+)\s*\(/ or next;
+        $seen{$1}++;
+    }
+    if (($total + 1) * 2 > $limit) { warn "too many" }
+});
+when ($x) or die;
+foo when ($x);
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (string_double_quoted)
+      (normal_comma)
+      (anonymous_function
+        body: (block
+          (for_statement_2
+            (array
+              (array_variable))
+            body: (block
+              (if_statement
+                condition: (array
+                  (pattern_matcher
+                    (regex_pattern_content)))
+                consequence: (block
+                  (loop_control_statement
+                    (loop_control_keyword))))
+              (binary_expression
+                variable: (pattern_matcher
+                  (regex_pattern_content))
+                variable: (call_expression_with_bareword
+                  function_name: (identifier)))
+              (unary_expression
+                variable: (hash_access_variable_simple
+                  hash_variable: (scalar_variable)
+                  key: (special_scalar_variable)))))
+          (if_statement
+            condition: (array
+              (binary_expression
+                variable: (binary_expression
+                  variable: (array
+                    (binary_expression
+                      variable: (scalar_variable)
+                      variable: (integer)))
+                  variable: (integer))
+                (scalar_variable)))
+            consequence: (block
+              (call_expression_with_spaced_args
+                (call_expression_with_bareword
+                  function_name: (identifier))
+                args: (arguments
+                  (string_double_quoted)))))))))
+  (binary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (scalar_variable)))
+    variable: (call_expression_with_bareword
+      function_name: (identifier)))
+  (single_line_statement
+    (call_expression_with_bareword
+      function_name: (identifier))
+    (when_simple_statement
+      condition: (arguments
+        (array
+          (scalar_variable))))))
+
+=================================================
+a heredoc whose body holds when and given lines
+=================================================
+
+print <<A;
+when ($x) { 1 }
+when ($y) { 2 }
+A
+my $ok = eval <<'CODE';
+given ($x) {
+    when (1) { print 1; }
+    default { print 0; }
+}
+CODE
+
+---
+
+(source_file
+  (call_expression_with_spaced_args
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (arguments
+      (heredoc_initializer
+        (heredoc_start_identifier))))
+  (heredoc_body_statement
+    (interpolation
+      (scalar_variable))
+    (interpolation
+      (scalar_variable))
+    (heredoc_end_identifier))
+  (binary_expression
+    variable: (variable_declaration
+      (scope)
+      variable_name: (scalar_variable))
+    variable: (call_expression_with_spaced_args
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (arguments
+        (heredoc_initializer
+          (heredoc_start_identifier)))))
+  (heredoc_body_statement
+    (heredoc_end_identifier)))
+
+=================================================
+calls of when and given whose arguments read two ways
+=================================================
+
+when($x * SIZE - 1, 2);
+given($x * SIZE - 1, 2) or die;
+
+---
+
+(source_file
+  (call_expression_with_args_with_brackets
+    (call_expression_with_bareword
+      function_name: (identifier))
+    args: (array
+      (binary_expression
+        variable: (binary_expression
+          variable: (scalar_variable)
+          variable: (call_expression_with_bareword
+            function_name: (identifier)))
+        variable: (integer))
+      (normal_comma)
+      (integer)))
+  (binary_expression
+    variable: (call_expression_with_args_with_brackets
+      (call_expression_with_bareword
+        function_name: (identifier))
+      args: (array
+        (binary_expression
+          variable: (binary_expression
+            variable: (scalar_variable)
+            variable: (call_expression_with_bareword
+              function_name: (identifier)))
+          variable: (integer))
+        (normal_comma)
+        (integer)))
+    variable: (call_expression_with_bareword
+      function_name: (identifier))))
