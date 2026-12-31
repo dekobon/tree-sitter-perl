@@ -144,6 +144,9 @@ the language. [Corpus cases](test/corpus/) specify the trees expected here;
   string, as in Perl. The [interpolation cases](test/corpus/interpolation.txt)
   from "Escaped double-quoted key in an unbraced interpolated subscript" on
   show both sides.
+- A parenthesized argument list after an array or hash subscript can omit
+  `->`, as in `$h{k}($y)`. The grammar uses the same subscript rules for
+  slices, so it also accepts `@h{k}()`, which Perl rejects.
 - [Queries](queries/) recognize named subroutine, `method`, `func` and package
   declarations, bareword calls, common literals and variables. Lexical
   definitions cover scalar and list forms of `my` and `state`; they do not

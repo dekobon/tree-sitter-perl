@@ -1271,3 +1271,35 @@ fn compare(actual: tree_sitter::Node, expected: tree_sitter::Node) {
         compare(actual.child(i).unwrap(), expected.child(i).unwrap());
     }
 }
+
+#[test]
+fn calls_through_elements() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for element in ["$h{k}", "$a[0]", "$x->[0]", "$x->{a}", "$x->[0]{b}"] {
+        for arrow in ["", "->"] {
+            let source = format!("{element}{arrow}($y);");
+            let tree = parser.parse(&source, None).unwrap();
+            let root = tree.root_node();
+            assert!(!root.has_error(), "{}", source);
+            let call = root.named_child(0).unwrap();
+            assert_eq!(call.kind(), "method_invocation");
+            let object = call.child_by_field_name("object_return_value").unwrap();
+            assert_eq!(&source[object.byte_range()], element);
+            let args = call
+                .named_child(if arrow.is_empty() { 1 } else { 2 })
+                .unwrap();
+            assert_eq!(args.kind(), "array");
+            assert_eq!(&source[args.byte_range()], "($y)");
+        }
+    }
+    assert!(parser
+        .parse("$x (1);", None)
+        .unwrap()
+        .root_node()
+        .has_error());
+    check_replacement("$h{k}->($y);\n", "->", "");
+    check_replacement("$x->[0]($y);\n", "($y)", "[1]");
+}
