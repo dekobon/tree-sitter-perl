@@ -54,6 +54,7 @@ enum TokenType {
   WHEN_KEYWORD,
   DEFAULT_KEYWORD,
   SWITCH_LIST_END,
+  TIME_BEFORE_ARITHMETIC,
   EXTERNAL_TOKEN_COUNT,
 };
 
@@ -894,7 +895,7 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     // `when` may be a modifier instead: `foo when ($x);`.
     const bool statement = valid_symbols[DEFAULT_KEYWORD];
     if (!valid_symbols[KEYWORD_BEFORE_COMMA] && !valid_symbols[KEYWORD_IN_SUBSCRIPT] && !declarator && !sub &&
-        !statement) return false;
+        !statement && !valid_symbols[TIME_BEFORE_ARITHMETIC]) return false;
     char word[16];
     size_t len = 0;
     while (is_identifier(lexer)) {
@@ -908,6 +909,19 @@ static bool scan_autoquoted_word(const Scanner *scanner, TSLexer *lexer, const b
     const enum TokenType keyword = switch_keyword(word, len);
     if (statement && keyword != EXTERNAL_TOKEN_COUNT && valid_symbols[keyword]) {
       return scan_switch_keyword(scanner, lexer, keyword);
+    }
+    // Only claim the unqualified builtin before arithmetic. Leave method
+    // calls, hash keys, explicit arguments and longer identifiers alone.
+    if (valid_symbols[TIME_BEFORE_ARITHMETIC] && len == 4 && memcmp(word, "time", 4) == 0) {
+      lexer->mark_end(lexer);
+      unsigned budget = SIGNATURE_LOOKAHEAD;
+      if (!look_past_gap(scanner, lexer, &budget)) return false;
+      const int32_t op = lexer->lookahead;
+      if (op != '+' && op != '-' && op != '*' && op != '/' && op != '%') return false;
+      advance(lexer);
+      if (lexer->lookahead == op || lexer->lookahead == '=' || (op == '-' && lexer->lookahead == '>')) return false;
+      lexer->result_symbol = TIME_BEFORE_ARITHMETIC;
+      return true;
     }
     sub_word = sub && len == 3 && memcmp(word, "sub", 3) == 0;
     if (!is_autoquoted_keyword(word, len)) return false;
@@ -1426,7 +1440,8 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
   if (valid_symbols[TRAILING_DOT_FLOAT] || valid_symbols[KEYWORD_BEFORE_COMMA] || valid_symbols[KEYWORD_IN_SUBSCRIPT] ||
       valid_symbols[DASH_BAREWORD_BEFORE_COMMA] || valid_symbols[DASH_BAREWORD_IN_SUBSCRIPT] ||
       valid_symbols[DECLARATOR_KEYWORD] || valid_symbols[SUB_AFTER_EXPRESSION] ||
-      valid_symbols[LEADING_SEMICOLON] || valid_symbols[BEFORE_COMMA_AND_SUB] || valid_symbols[DEFAULT_KEYWORD]) {
+      valid_symbols[LEADING_SEMICOLON] || valid_symbols[BEFORE_COMMA_AND_SUB] || valid_symbols[DEFAULT_KEYWORD] ||
+      valid_symbols[TIME_BEFORE_ARITHMETIC]) {
     // Skip what the grammar skips, whatever the locale calls a space. Do not
     // cross the start of a pending heredoc body during lookahead.
     bool line_start = false;

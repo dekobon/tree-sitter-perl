@@ -229,7 +229,8 @@ fn edit_switch_statements() {
 fn switch_words_without_a_block_read_as_other_names() {
     // No block follows the `)`, so each `given` and `when` names a call. The
     // tree is that of the same text under another name: where the arguments
-    // read two ways, where they do not parse, and in the body of a heredoc.
+    // read two ways, where they do not parse, before `++` or `--`, and in the
+    // body of a heredoc.
     // The same nodes answer for the fields of a call, which a hidden
     // `switch_word` would pass on to the node around it.
     fn compare_fields(actual: tree_sitter::Node, expected: tree_sitter::Node) {
@@ -256,6 +257,9 @@ fn switch_words_without_a_block_read_as_other_names() {
         "when($::debug) or return { ok => 0 };\nprint 1;\n",
         "given($::s) foreach (@l);\nprint \"next\\n\";\nunless (bar $x, $y) { print 1 }\n",
         "when(*$fh, 1);\nprint \"a\";\nsub later { 1 }\n",
+        "when($x)++;\n",
+        "given ($x)--;\nprint 1;\n",
+        "$n = when($x)++ + 1;\n",
         "print <<A;\nwhen ($x) { 1 }\nwhen ($y) { 2 }\nA\nprint 1;\n",
         "my $ok = eval <<'A';\ngiven ($x) {\n    when (1) { print 1; }\n}\nA\n",
     ] {
@@ -357,6 +361,256 @@ fn edit_sequences_around_switch_words() {
     check_edit_sequence(statement, &[(2, 0, "z"), (8, 9, "TV"), (15, 0, "")]);
     check_edit_sequence(statement, &[(0, 4, "unless"), (20, 0, "")]);
     check_edit_sequence(statement, &[(23, 6, ";"), (19, 0, "")]);
+}
+
+#[test]
+fn edit_increments_of_call_results() {
+    // `++` and `--` take the result of a call as their operand. A bare name
+    // before `++` stays the name of a call with an argument.
+    check_replacement("pos($text)--;\n", "--", "");
+    check_replacement("pos($text);\n", ";", "--;");
+    check_replacement("$o->count++;\n", "++", "");
+    check_replacement("$o->count;\n", ";", "++;");
+    check_replacement("++$o->count;\n", "++", "");
+    check_replacement("$total = $f->($x)++ + 1;\n", "++ ", "");
+    check_replacement("$total = $f->($x) + 1;\n", ") ", ")-- ");
+    check_replacement("print ++$i;\n", "print ", "");
+    check_replacement("++$i;\n", "++", "print ++");
+    check_edit("$o->count++;\n", "count");
+    check_edit("when($x)++;\n", "when");
+    check_replacement("when($x)++;\n", "++;", " { 1 }");
+    check_replacement("when($x) { 1 }\n", " { 1 }", "++;");
+    let source = "$n = given($x * SIZE - 1, 2)++;\n";
+    check_edit_sequence(source, &[(28, 2, ""), (5, 5, "gives")]);
+    check_edit_sequence(source, &[(14, 1, "/"), (28, 2, "--")]);
+    check_edit_sequence(source, &[(27, 0, ")"), (11, 0, "(")]);
+
+    // Each kind of call is an operand on either side of the operator.
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (call, kind) in [
+        ("pos($text)", "call_expression_with_args_with_brackets"),
+        ("&$code", "call_expression_with_variable"),
+        ("__SUB__->($n - 1)", "call_expression_recursive"),
+        ("$o->count", "method_invocation"),
+        ("$o->count(1)", "method_invocation"),
+    ] {
+        for (op, prefix) in [("++", false), ("--", false), ("++", true), ("--", true)] {
+            let (source, start) = if prefix {
+                (format!("{op}{call};\n"), 0)
+            } else {
+                (format!("{call}{op};\n"), call.len())
+            };
+            let tree = parser.parse(&source, None).unwrap();
+            let root = tree.root_node();
+            assert!(!root.has_error(), "{}", source);
+            assert_eq!(root.named_child_count(), 1, "{}", source);
+            let unary = root.named_child(0).unwrap();
+            assert_eq!(unary.kind(), "unary_expression", "{}", source);
+            let operand = unary.child_by_field_name("variable").unwrap();
+            assert_eq!(operand.kind(), kind, "{}", source);
+            assert_eq!(&source[operand.byte_range()], call);
+            let operator = unary.child_by_field_name("operator").unwrap();
+            assert_eq!(operator.kind(), op, "{}", source);
+            assert_eq!(operator.byte_range(), start..start + op.len(), "{}", source);
+        }
+    }
+    // A bare name is no operand, with or without arguments after it.
+    for source in [
+        "&foo++;\n",
+        "++foo;\n",
+        "foo--;\n",
+        "--&foo;\n",
+        "++foo $x;\n",
+        "foo { 1 }++;\n",
+    ] {
+        let tree = parser.parse(source, None).unwrap();
+        assert!(tree.root_node().has_error(), "{}", source);
+    }
+    // Neither is a declaration: `++` after one starts the next statement.
+    for source in ["method foo { 1 }\n++$i;\n", "func bar { 1 }\n--$i;\n"] {
+        let tree = parser.parse(source, None).unwrap();
+        let root = tree.root_node();
+        assert!(!root.has_error(), "{}", source);
+        assert_eq!(root.named_child_count(), 2, "{}", source);
+        let declaration = root.named_child(0).unwrap();
+        assert_eq!(declaration.kind(), "call_expression_with_sub", "{}", source);
+        let increment = root.named_child(1).unwrap();
+        assert_eq!(increment.kind(), "unary_expression", "{}", source);
+    }
+}
+
+#[test]
+fn operators_after_a_bare_name_keep_the_outer_comma() {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    for (expr, kind) in [
+        ("time * 2", "binary_expression"),
+        ("time + 1", "binary_expression"),
+        ("time - $start", "binary_expression"),
+        ("time / 2", "binary_expression"),
+        ("time % 2", "binary_expression"),
+        ("elapsed and 1", "unary_expression"),
+    ] {
+        for (prefix, suffix) in [
+            ("", ";"),
+            ("", "; 1;"),
+            ("sub f { ", "; }"),
+            ("", "\nsub g { 1 }"),
+            ("sub f { return ", "; }"),
+        ] {
+            let source = format!("{prefix}$x = {expr}, 3{suffix}");
+            let tree = parser.parse(&source, None).unwrap();
+            let root = tree.root_node();
+            assert!(!root.has_error(), "{}", source);
+            let block = root.named_child(0).unwrap().child_by_field_name("body");
+            let mut list = block.unwrap_or(root);
+            if prefix.ends_with("return ") {
+                list = list.named_child(0).unwrap();
+                assert_eq!(list.kind(), "return_expression", "{source}");
+            }
+            let first = list.named_child(0).unwrap();
+            assert_eq!(first.kind(), kind, "{source}");
+            assert!(
+                first
+                    .to_sexp()
+                    .contains("(call_expression_with_bareword function_name: (identifier))"),
+                "{}",
+                source
+            );
+            assert_eq!(first.end_byte(), source.find(',').unwrap(), "{source}");
+            assert_eq!(
+                list.named_child(1).unwrap().kind(),
+                "normal_comma",
+                "{source}"
+            );
+            assert_eq!(list.named_child(2).unwrap().kind(), "integer", "{source}");
+        }
+    }
+    check_replacement("$t = time * 2, 3;\n", "time", "elapsed");
+    check_replacement("$t = time - 1;\n", " - 1", "->now");
+    check_replacement("$x = elapsed and 1, 3;\n", "and", "*");
+    let tree = parser
+        .parse("print <<A;\nfoo and 1;\nA\nprint 1;\n", None)
+        .unwrap();
+    assert!(!tree.root_node().has_error());
+    assert_eq!(
+        tree.root_node().named_child(1).unwrap().kind(),
+        "heredoc_body_statement"
+    );
+}
+
+#[test]
+fn bare_name_before_a_list_is_a_call() {
+    // A bare name before `+`, `-`, `*`, `&` or `[` is an operand or the name
+    // of a call with arguments, and a comma after it lets both readings
+    // parse. The call is read whatever stands around the statement: nothing,
+    // another statement, a block, a named sub with the semicolon missing, or
+    // a `return` before it. A comma list with no other reading stays one.
+    let mut parser = Parser::new();
+    parser
+        .set_language(&dekobon_tree_sitter_perl::LANGUAGE.into())
+        .unwrap();
+    fn statements(node: tree_sitter::Node) -> Vec<String> {
+        let mut cursor = node.walk();
+        let children = node.named_children(&mut cursor);
+        children.map(|child| child.to_sexp()).collect()
+    }
+    for (statement, call) in [
+        ("my %seen = map +($_ => 1), @names;", true),
+        ("my %seen = map +($_ => 1), 2;", true),
+        ("my %seen = map +($_ => 1), shift->names;", true),
+        ("has [qw(key value)] => (is => 'rw');", true),
+        ("$x = pair [1], 2;", true),
+        ("$t = elapsed - 1, 2;", true),
+        ("$t = elapsed * 2, 3;", true),
+        ("$t = pair &$f, 2;", true),
+        ("push @a, (0) x ($m - 1), $g;", true),
+        ("has [qw(key value)] => (is => 'rw'),;", true),
+        ("has [qw(a b)],;", true),
+        ("$a = 1, $b = 2;", false),
+        ("$x[0], $y;", false),
+        ("$x[0],;", false),
+        ("pair(1), 2;", false),
+    ] {
+        let alone = parser.parse(statement, None).unwrap();
+        assert!(!alone.root_node().has_error(), "{}", statement);
+        let read = statements(alone.root_node());
+        assert_eq!(read.len() == 1, call, "{}", statement);
+        let spaced = read[0].contains("call_expression_with_spaced_args");
+        assert_eq!(spaced, call, "{}", statement);
+
+        let followed = parser.parse(format!("{statement}\n1;\n"), None).unwrap();
+        assert!(!followed.root_node().has_error(), "{}", statement);
+        let mut before_next = statements(followed.root_node());
+        assert_eq!(before_next.pop().unwrap(), "(integer)", "{}", statement);
+        assert_eq!(read, before_next, "{}", statement);
+
+        let nested = parser
+            .parse(format!("sub f {{ {statement} }}"), None)
+            .unwrap();
+        assert!(!nested.root_node().has_error(), "{}", statement);
+        let definition = nested.root_node().child(0).unwrap();
+        let block = definition.child_by_field_name("body").unwrap();
+        assert_eq!(read, statements(block), "{}", statement);
+
+        // A comma right before the named sub is an error of its own; see
+        // `edit_comma_before_named_sub`.
+        let open = statement.trim_end_matches(';');
+        if !open.ends_with(',') {
+            let before_sub = parser
+                .parse(format!("{open}\nsub g {{ 1 }}\n1;\n"), None)
+                .unwrap();
+            assert!(!before_sub.root_node().has_error(), "{}", statement);
+            let mut before_sub = statements(before_sub.root_node());
+            assert_eq!(before_sub.pop().unwrap(), "(integer)", "{}", statement);
+            let definition = before_sub.pop().unwrap();
+            assert!(
+                definition.starts_with("(function_definition"),
+                "{}",
+                statement
+            );
+            assert_eq!(read, before_sub, "{}", statement);
+        }
+
+        let returned = parser
+            .parse(format!("sub f {{ return {statement} }}"), None)
+            .unwrap();
+        assert!(!returned.root_node().has_error(), "{}", statement);
+        let definition = returned.root_node().child(0).unwrap();
+        let block = definition.child_by_field_name("body").unwrap();
+        let returned = statements(block.named_child(0).unwrap());
+        let spaced = returned[0].contains("call_expression_with_spaced_args");
+        assert_eq!(returned.len() == 1 && spaced, call, "{}", statement);
+    }
+    let source = "sub f {\n    return map [ $_ => $_ ], @list if $c;\n}\n";
+    let tree = parser.parse(source, None).unwrap();
+    let sexp = tree.root_node().to_sexp();
+    assert!(!tree.root_node().has_error());
+    assert!(sexp.contains("(return_expression (call_expression_with_spaced_args"));
+    check_replacement(source, " if $c", "");
+    check_replacement(source, "return ", "");
+    check_replacement(source, "map [", "$map[");
+    let source = "my %seen = map +($_ => 1), @names\nsub g { 1 }\n1;\n";
+    check_replacement(source, "map +", "map ");
+    check_replacement(source, "\nsub", ";\nsub");
+    check_replacement(source, ", @names", "");
+    let source =
+        "sub f {\n    my %seen = map +($_ => 1), @names;\n    has [qw(a b)] => (is => 1);\n}\n";
+    check_replacement(source, "map +", "map ");
+    check_replacement(source, ", @names", "");
+    check_replacement(source, "has [", "$has[");
+    check_replacement(source, " => (is => 1)", "");
+    check_edit(source, "@names");
+    check_edit_sequence(source, &[(23, 4, "grep"), (27, 2, " {"), (36, 1, "}")]);
+    let source = "has [qw(a b)] => (is => 1);\nno Moose;\n";
+    check_replacement(source, "has [", "$has[");
+    check_replacement(source, "no Moose;\n", "");
+    check_edit_sequence(source, &[(27, 11, ""), (0, 3, "$has")]);
 }
 
 #[test]
@@ -813,6 +1067,33 @@ fn check_any_replacement(source: &str, old: &str, new: &str) {
 /// Make the edits in order without parsing in between, parse, undo them in
 /// reverse order and parse again. Each tree must match a fresh parse.
 fn check_edit_sequence(source: &str, edits: &[(usize, usize, &str)]) {
+    check_batch(source, edits, compare);
+}
+
+#[test]
+fn undo_batched_edits_to_comma_lists() {
+    // In #48 recovery can choose different trees for the broken text. Check
+    // that both report errors and that undo restores the entire clean tree.
+    fn broken(actual: tree_sitter::Node, expected: tree_sitter::Node) {
+        assert!(actual.has_error() && expected.has_error());
+    }
+    check_batch(
+        "sub f {\n    return map [ $_ => $_ ], @list if $c;\n}\n",
+        &[(50, 1, ","), (2, 0, " ")],
+        broken,
+    );
+    check_batch(
+        "sub f {\n    has [qw(a b)],;\n    $x[0],;\n}\n",
+        &[(2, 0, "x"), (41, 2, ""), (16, 9, "")],
+        broken,
+    );
+}
+
+fn check_batch(
+    source: &str,
+    edits: &[(usize, usize, &str)],
+    check_edited: fn(tree_sitter::Node, tree_sitter::Node),
+) {
     fn point(text: &str, offset: usize) -> Point {
         let before = &text[..offset];
         Point::new(
@@ -856,13 +1137,14 @@ fn check_edit_sequence(source: &str, edits: &[(usize, usize, &str)]) {
     }
     let mut edited = parser.parse(&text, Some(&tree)).unwrap();
     let fresh = parser.parse(&text, None).unwrap();
-    compare(edited.root_node(), fresh.root_node());
+    check_edited(edited.root_node(), fresh.root_node());
     while let Some((start, removed, inserted)) = undo.pop() {
         replace(&mut edited, &mut text, start, removed, &inserted);
     }
     assert_eq!(text, source);
     let restored = parser.parse(&text, Some(&edited)).unwrap();
     let fresh = parser.parse(&text, None).unwrap();
+    assert!(!restored.root_node().has_error(), "{}", source);
     compare(restored.root_node(), fresh.root_node());
 }
 
