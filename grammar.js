@@ -1843,7 +1843,7 @@ export default grammar({
     )),
 
     // ${\(1)}
-    // lower precedance than a scalar variable?
+    // lower precedence than a scalar variable?
     scalar_dereference: $ => prec.right(PRECEDENCE.TERM, seq(
       '$',
       choice(

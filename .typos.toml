@@ -1,0 +1,8 @@
+# Text that typos reports and that is spelled as intended.
+[default]
+extend-ignore-re = [
+  # "café" as UTF-8 bytes in a C string: test/scanner.c
+  'caf\\xC3\\xA9',
+  # a quote operator with `q` as its delimiter: src/scanner.c
+  'qqqSTRINGq',
+]
