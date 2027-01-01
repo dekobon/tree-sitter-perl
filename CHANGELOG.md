@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.0]
 
 - Allow `++` and `--` between method calls in a chain, as in `$o->m++->n`
   ([#46](https://github.com/dekobon/tree-sitter-perl/issues/46)).

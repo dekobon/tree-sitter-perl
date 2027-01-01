@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 
 project(dekobon-tree-sitter-perl
-        VERSION "2.0.2"
+        VERSION "2.1.0"
         DESCRIPTION "Perl grammar for Tree-sitter"
         HOMEPAGE_URL "https://github.com/dekobon/tree-sitter-perl"
         LANGUAGES C)
